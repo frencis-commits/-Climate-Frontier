@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>異世界領主：地理開拓日誌（含故事模式）｜100國輪廓×多尺寸×GIS規劃</title>
+  <title>異世界領主：地理開拓日誌（10故事）GIS規劃</title>
   <!-- 載入 Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- 載入 Inter 與繁體中文 Noto Sans TC 字型 -->
@@ -295,7 +295,7 @@
             🌍 全球 100 國真實輪廓 × 6×6～12×12 多尺寸 × 跨海海運連線
           </div>
           <h2 class="text-xl sm:text-2xl font-black text-slate-900">選擇您的受封領地</h2>
-          <button type="button" onclick="openStoryHub()" class="mt-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-white text-xs font-black shadow cursor-pointer">📖 進入故事模式（6 道關卡：6×6 → 12×12）</button>
+          <button type="button" onclick="openStoryHub()" class="mt-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-white text-xs font-black shadow cursor-pointer">📖 進入故事模式（10 道關卡：6×6 → 12×12）</button>
         </div>
         <button type="button" onclick="closeScenarioModal()" id="close-scenario-btn" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black cursor-pointer">關閉 ✕</button>
       </div>
@@ -3029,7 +3029,7 @@
    不改動原遊戲規則，只在開局、每季結算、結局三個節點掛鉤。
    想調整難度：直接改下方 STORY 陣列中各關的 goals（tar 為目標值）。
    ========================================================================= */
-const STORY_SAVE_KEY = 'gis_story_progress_v1';
+const STORY_SAVE_KEY = 'gis_story_progress_v2';
 const story = { active: null, starting: false, unlockAll: false, cleared: {} };
 try { Object.assign(story.cleared, JSON.parse(localStorage.getItem(STORY_SAVE_KEY) || '{}')); } catch (e) {}
 function storySave() { try { localStorage.setItem(STORY_SAVE_KEY, JSON.stringify(story.cleared)); } catch (e) {} }
@@ -3044,118 +3044,91 @@ const sEv = () => state.lastEval || {};
 
 /* ---- 六道關卡 ----
    cur：目前數值　tar：目標　le:true 代表「越低越好」（≤目標才算達成） */
+/* 目標欄位：g(t標題, cur, tar, tip提示, le越低越好) */
+const g = (t, cur, tar, tip, le) => ({ t, cur, tar, tip, le });
+const sevN = () => sEv().netIncome || 0;
 const STORY = [
-  {
-    size: '6', seed: 'STORY1', tpl: 'any', diff: 'standard', icon: '🏕️', name: '初臨荒原', tag: '基本建設',
-    learn: '平原、河流與道路的基本區位',
-    intro: [
-      '皇室的馬車在一片荒原前停下。你被冊封為這片 6×6 小領地的新領主。',
-      '精靈吉歐從你肩膀探出頭：「領主大人！先別急著蓋工廠。居民要吃飯，吃飯要有田，田要靠水，物資要靠路——先把這四件事做好吧！」',
-      '先看看地形與河川，再把田、屋、路串成一個會呼吸的小村落。'
-    ],
-    outro: '炊煙從屋頂升起，孩子們在田埂上奔跑。吉歐激動地繞著你飛：「這片荒原有名字了——它叫『家』！」',
-    goals: [
-      { t: '農業設施（田／牧場／魚塭）', cur: () => sCat('agri'), tar: 3 },
-      { t: '領民住宅', cur: () => sCnt('house'), tar: 2 },
-      { t: '聯外大道', cur: () => sCnt('road'), tar: 2 },
-      { t: '糧食自給率 %', cur: () => sEv().foodRatio || 0, tar: 100 },
-      { t: '每季淨收（G）', cur: () => sEv().netIncome || 0, tar: 40 }
-    ]
-  },
-  {
-    size: '8', seed: 'STORY2', tpl: 'peninsula', diff: 'standard', icon: '🏪', name: '市集的第一聲吆喝', tag: '聚落與商業',
-    learn: '邱念圈：市集與農業的距離',
-    intro: [
-      '半島上的村落擴大了。商人們聽說這裡糧食充足，帶著貨物陸續湧入。',
-      '吉歐翻開筆記：「大人，邱念說過——越靠近市場的地方，越適合種容易腐壞、運費高的作物。市集放在哪，決定整片土地怎麼用！」',
-      '這一關要把「生產、加工、販售、居住」串成一條完整的產業鏈。'
-    ],
-    outro: '市集裡人聲鼎沸，麵包香飄過半個半島。遠方的港口傳來消息：有人想和你做更大的買賣……',
-    goals: [
-      { t: '商業市集', cur: () => sCnt('market'), tar: 1 },
-      { t: '農產加工廠', cur: () => sCnt('food_mill'), tar: 1 },
-      { t: '住宅總等級', cur: () => sLv('house'), tar: 5 },
-      { t: '居民幸福度', cur: () => sEv().happiness || 0, tar: 70 },
-      { t: '每季淨收（G）', cur: () => sEv().netIncome || 0, tar: 120 }
-    ]
-  },
-  {
-    size: '8', seed: 'STORY3', tpl: 'any', diff: 'standard', icon: '🏭', name: '煙囪與綠蔭', tag: '工業與環境',
-    learn: '盛行風與河流下游：工業區位與公害',
-    intro: [
-      '礦脈被發現了！鋼鐵重化可以讓領地財富翻倍，但居民開始擔心天空與河水。',
-      '吉歐拿出風向圖與水流圖：「記住，煙往下風處跑，汙水往下游流。工廠要蓋在住宅的『下風處』、河流的『下游』之外！」',
-      '這一關要證明：發展工業與守護環境，並不是二選一。'
-    ],
-    outro: '煙囪依舊冒著煙，風卻把它吹向無人的山丘。河水清澈，居民笑著說：「領主大人真懂風和水。」',
-    goals: [
-      { t: '鋼鐵重化廠', cur: () => sCnt('heavy'), tar: 1 },
-      { t: '森林公園', cur: () => sCnt('park'), tar: 2 },
-      { t: '上風空汙問題（需為 0）', cur: () => sEv().upwindAirIssues || 0, tar: 0, le: true },
-      { t: '下游水汙問題（需為 0）', cur: () => sEv().downstreamWaterIssues || 0, tar: 0, le: true },
-      { t: '環境永續分數', cur: () => sEv().ecoScore || 0, tar: 75 },
-      { t: '每季淨收（G）', cur: () => sEv().netIncome || 0, tar: 180 }
-    ]
-  },
-  {
-    size: '10', seed: 'STORY4', tpl: 'archipelago', diff: 'standard', icon: '⚓', name: '跨海絲路', tag: '海運與科技',
-    learn: '海港節點、跨海運輸與技術核心',
-    intro: [
-      '領地擴張成 10×10，還出現了被海隔開的島嶼。商會代表遞上一張海圖。',
-      '吉歐興奮地說：「兩座以上的港口就能連成航線，島與島之間的運費會大幅下降！另外，魔導科技一定要緊鄰學院才發揮得出來。」',
-      '這一關的重點是『連結』：用海路連起分散的資源，再用學院點亮科技。'
-    ],
-    outro: '帆影點點，航線在海圖上閃閃發亮。學院的鐘聲與港口的汽笛同時響起——新時代到了。',
-    goals: [
-      { t: '海運港口（≥2 才能連線）', cur: () => sCnt('harbor'), tar: 2 },
-      { t: '魔法學院', cur: () => sCnt('academy'), tar: 1 },
-      { t: '魔導科技園區', cur: () => sCnt('tech'), tar: 1 },
-      { t: '糧食自給率 %', cur: () => sEv().foodRatio || 0, tar: 100 },
-      { t: '居民幸福度', cur: () => sEv().happiness || 0, tar: 70 },
-      { t: '每季淨收（G）', cur: () => sEv().netIncome || 0, tar: 300 }
-    ]
-  },
-  {
-    size: '10', seed: 'STORY5', tpl: 'any', diff: 'harsh', icon: '☀️', name: '乾渴的年代', tag: '氣候與水資源',
-    learn: '乾燥氣候、灌溉水源與永續農業',
-    intro: [
-      '這一年，雨季遲遲沒有來。地圖上的這片 10×10 土地氣候嚴苛，田地龜裂，居民抬頭望天。',
-      '吉歐翻開溫雨圖，神情嚴肅：「大人，先看氣候，再決定種什麼。水庫能供水兩格，淨水設施能守住河川，公園能留住人心。」',
-      '這是一場關於『適應自然』的考驗。'
-    ],
-    outro: '雨終於落下，水庫的水面泛起漣漪。長老說：「不是我們戰勝了乾旱，是我們學會了與它共處。」',
-    goals: [
-      { t: '灌溉水庫', cur: () => sCnt('reservoir'), tar: 1 },
-      { t: '淨水處理設施', cur: () => sCnt('water_plant'), tar: 1 },
-      { t: '糧食自給率 %', cur: () => sEv().foodRatio || 0, tar: 120 },
-      { t: '環境永續分數', cur: () => sEv().ecoScore || 0, tar: 75 },
-      { t: '居民幸福度', cur: () => sEv().happiness || 0, tar: 75 },
-      { t: '住宅總等級', cur: () => sLv('house'), tar: 10 },
-      { t: '每季淨收（G）', cur: () => sEv().netIncome || 0, tar: 250 }
-    ]
-  },
-  {
-    size: '12', seed: 'STORY6', tpl: 'any', diff: 'standard', icon: '👑', name: '王國加冕', tag: '終局・特殊條件',
-    learn: '綜合所有區位、環境、運輸與永續概念',
-    intro: [
-      '國王親自來信：「若你能在 12×12 的王畿之地，打造一座經濟、民生、環境三者兼顧的模範之都，便冊封你為『大地理官』。」',
-      '吉歐的聲音難得安靜下來：「大人，這是最後一關。你學過的一切——邱念、韋伯、風向、水流、海運、氣候——都要用上了。」',
-      '特殊條件：王都需有 Lv5 的繁華住宅區、Lv3 的魔導科技，以及 Lv3 的王都大市集。'
-    ],
-    outro: '加冕之日，萬民歡呼。你站在王都最高的塔樓上俯瞰——每一條道路、每一片綠地，都是你親手規劃的。吉歐流著淚說：「恭喜你，大地理官。」',
-    goals: [
-      { t: '住宅最高等級（需達 Lv5）', cur: () => sMaxLv('house'), tar: 5 },
-      { t: '魔導科技最高等級（Lv3）', cur: () => sMaxLv('tech'), tar: 3 },
-      { t: '商業市集最高等級（Lv3）', cur: () => sMaxLv('market'), tar: 3 },
-      { t: '森林公園', cur: () => sCnt('park'), tar: 3 },
-      { t: '上風空汙＋下游水汙問題（需為 0）', cur: () => (sEv().upwindAirIssues || 0) + (sEv().downstreamWaterIssues || 0), tar: 0, le: true },
-      { t: '糧食自給率 %', cur: () => sEv().foodRatio || 0, tar: 130 },
-      { t: '環境永續分數', cur: () => sEv().ecoScore || 0, tar: 80 },
-      { t: '居民幸福度', cur: () => sEv().happiness || 0, tar: 80 },
-      { t: '綜合評分', cur: () => sEv().totalScore || 0, tar: 80 },
-      { t: '每季淨收（G）', cur: () => sEv().netIncome || 0, tar: 450 }
-    ]
-  }
+  { size: '6', seed: 'STORY1', tpl: 'any', diff: 'standard', clim: 'subtropical_humid', icon: '🏕️', name: '初臨荒原', tag: '基本建設', learn: '平原、道路與基本民生',
+    intro: ['皇室的馬車在荒原前停下。你成為這片 6×6 小領地的新領主。', '精靈吉歐：「領主大人，先別急！居民要吃飯、要住屋、物資要有路。先把這三件事做好吧！」', '提示：右側「地理精靈建議」會告訴你下一步該做什麼。'],
+    outro: '炊煙升起，孩子們在田埂上奔跑。吉歐繞著你飛：「這片荒原有名字了——它叫『家』！」',
+    goals: [g('農業設施（田／牧場／魚塭）', () => sCat('agri'), 2, '建築選單選「水稻田」或「小麥田」，蓋在平原上。'),
+      g('領民住宅', () => sCnt('house'), 2, '選「領民住宅」，蓋在農田旁；住宅提供勞動力。'),
+      g('聯外大道', () => sCnt('road'), 1, '「聯外大道」只要 12G，連接住宅與農田可降低運費。'),
+      g('糧食自給率 %', () => sEv().foodRatio || 0, 90)] },
+  { size: '6', seed: 'STORY2B', tpl: 'any', diff: 'standard', clim: 'temperate_oceanic', icon: '💧', name: '河岸的水與田', tag: '水源與農業', learn: '農業與水源、氣候的關係',
+    intro: ['村子穩定了，但吉歐指著天空：「降雨決定田地的命運。」', '「水稻要靠河或水庫、小麥比較耐旱。先看「氣候」圖層，再決定種什麼。」', '這一關的重點：農業要配合水源。'],
+    outro: '田裡的水波映著夕陽，今年的收成比去年多了一倍。',
+    goals: [g('農業設施', () => sCat('agri'), 4, '看「氣候」圖層：多雨處種水稻，較乾處種小麥。'),
+      g('灌溉水庫', () => sCnt('reservoir'), 1, '選「灌溉水庫」，放在農田旁，可供應附近 2 格的水。'),
+      g('領民住宅', () => sCnt('house'), 2, '住宅放在農田附近，提供勞動力。'),
+      g('糧食自給率 %', () => sEv().foodRatio || 0, 100)] },
+  { size: '8', seed: 'STORY2', tpl: 'peninsula', diff: 'standard', clim: 'temperate_oceanic', icon: '🏪', name: '市集的第一聲吆喝', tag: '邱念圈', learn: '邱念圈：市集與農業的距離',
+    intro: ['商人們聽說這裡糧食充足，陸續湧入。', '吉歐：「邱念說過，越靠近市場，越適合種容易腐壞、運費高的作物。市集放哪，決定土地怎麼用！」', '這一關：把生產、加工、販售、居住串成產業鏈。'],
+    outro: '市集人聲鼎沸，麵包香飄過半個半島。',
+    goals: [g('商業市集', () => sCnt('market'), 1, '選「商業市集」，放在住宅與農田之間。'),
+      g('農業設施', () => sCat('agri'), 5, '農田靠近市集與道路，收益更高。'),
+      g('住宅總等級', () => sLv('house'), 4, '單擊已蓋好的住宅可原地升級，不必占用新土地。'),
+      g('每季淨收（G）', sevN, 60)] },
+  { size: '8', seed: 'STORY3', tpl: 'any', diff: 'standard', clim: 'subtropical_humid', icon: '🏭', name: '風向與工廠', tag: '工業區位', learn: '盛行風與工業區位',
+    intro: ['礦脈被發現了！鋼鐵重化能讓財富倍增，但居民擔心空氣。', '吉歐拿出風向圖：「煙往下風處飄。工廠要放在住宅的下風側，再用公園擋一擋。」', '提示：切換上方「風向」圖層再蓋工廠。'],
+    outro: '煙囪依舊冒煙，風卻把它吹向無人的山丘。',
+    goals: [g('鋼鐵重化廠', () => sCnt('heavy'), 1, '先切「風向」圖層，把鋼鐵重化放在住宅的下風處，最好靠近礦或港口。'),
+      g('森林公園', () => sCnt('park'), 1, '公園蓋在工廠與住宅之間，可擋空汙。'),
+      g('上風空汙問題（需為 0）', () => sEv().upwindAirIssues || 0, 0, '若數字不是 0，把工廠遷到住宅的下風處。', true),
+      g('每季淨收（G）', sevN, 80)] },
+  { size: '8', seed: 'STORY5B', tpl: 'any', diff: 'standard', clim: 'temperate_oceanic', icon: '🏞️', name: '河流下游的代價', tag: '水汙染', learn: '河川上下游與水汙染',
+    intro: ['工業越來越多，河水卻開始變色。', '吉歐：「汙水順流而下，受害的是下游。淨水處理能攔下大部分汙染。」', '提示：切換「水流」圖層，找出河流方向。'],
+    outro: '河水重回清澈，下游的孩子在岸邊釣到了魚。',
+    goals: [g('工業設施（加工／輕工／重工／科技）', () => sCat('ind'), 2, '建築選單選「農產加工」或「成衣輕工」，靠近住宅勞力區。'),
+      g('淨水處理設施', () => sCnt('water_plant'), 1, '「淨水處理」放在工廠的下游側，可攔截水汙。'),
+      g('下游水汙問題（需為 0）', () => sEv().downstreamWaterIssues || 0, 0, '用「水流」圖層找下游，把農漁地遠離汙水，或增設淨水。', true),
+      g('上風空汙問題（需為 0）', () => sEv().upwindAirIssues || 0, 0, '住宅別放在工廠的下風處。', true),
+      g('每季淨收（G）', sevN, 100)] },
+  { size: '10', seed: 'STORY4', tpl: 'archipelago', diff: 'standard', clim: 'subtropical_humid', icon: '⚓', name: '跨海絲路', tag: '海運', learn: '港口節點與跨海運輸',
+    intro: ['領地擴大成 10×10，還有被海隔開的島嶼。', '吉歐：「兩座以上的港口就能連成航線，島與島之間的運費大降！」', '提示：港口只能蓋在「海岸地帶」。'],
+    outro: '帆影點點，航線在海圖上閃閃發亮。',
+    goals: [g('海運港口', () => sCnt('harbor'), 2, '「海運港口」只能蓋在海岸地帶；至少 2 座才能連線。'),
+      g('商業市集', () => sCnt('market'), 1, '市集放在港口與住宅之間，吸收貿易。'),
+      g('糧食自給率 %', () => sEv().foodRatio || 0, 90),
+      g('每季淨收（G）', sevN, 120)] },
+  { size: '10', seed: 'STORY7', tpl: 'any', diff: 'standard', clim: 'temperate_oceanic', icon: '🏛️', name: '學院與科技', tag: '技術集聚', learn: '人才與知識的集聚',
+    intro: ['商會想投資魔導科技，但需要大量人才。', '吉歐：「高科技產業依賴人才與研發，要蓋在學院旁邊（1 格內）。」', '提示：先蓋學院，再蓋科技園區。'],
+    outro: '學院的鐘聲與科技園區的光芒交相輝映。',
+    goals: [g('魔法學院', () => sCnt('academy'), 1, '先蓋「魔法學院」，一座就夠。'),
+      g('魔導科技園區', () => sCnt('tech'), 1, '「魔導科技」要緊鄰學院（1 格內），否則收益大減。'),
+      g('住宅總等級', () => sLv('house'), 8, '住宅單擊可疊到 Lv5，勞力大增。'),
+      g('居民幸福度', () => sEv().happiness || 0, 65),
+      g('每季淨收（G）', sevN, 160)] },
+  { size: '10', seed: 'STORY5', tpl: 'any', diff: 'standard', clim: 'mediterranean', icon: '☀️', name: '乾渴的年代', tag: '氣候適應', learn: '乾燥氣候與水資源',
+    intro: ['這一年雨季遲遲不來，10×10 的土地氣候嚴苛。', '吉歐翻開溫雨圖：「先看氣候，再決定種什麼。水庫能供水兩格。」', '這是一場關於『適應自然』的考驗。'],
+    outro: '雨終於落下。長老說：「不是我們戰勝了乾旱，而是學會與它共處。」',
+    goals: [g('灌溉水庫', () => sCnt('reservoir'), 1, '水庫放在農田旁，供應 2 格水。'),
+      g('農業設施', () => sCat('agri'), 6, '依氣候選作物：乾地種小麥、果園。'),
+      g('糧食自給率 %', () => sEv().foodRatio || 0, 100),
+      g('環境永續分數', () => sEv().ecoScore || 0, 65),
+      g('每季淨收（G）', sevN, 130)] },
+  { size: '12', seed: 'STORY9', tpl: 'any', diff: 'standard', clim: 'subtropical_humid', icon: '🧭', name: '大領地的挑戰', tag: '綜合預演', learn: '綜合運用區位與環境',
+    intro: ['領地擴大為 12×12，風、水、海、市集一起考驗你。', '吉歐：「把學過的概念串起來吧。這是最後一關前的預演。」', '提示：事件變多，記得保留預備金。'],
+    outro: '吉歐點點頭：「你已經準備好迎接最後一關了。」',
+    goals: [g('鋼鐵重化廠', () => sCnt('heavy'), 1, '放在住宅下風處、靠近礦或港口。'),
+      g('森林公園', () => sCnt('park'), 2, '蓋在工廠與住宅之間。'),
+      g('上風空汙＋下游水汙問題（需為 0）', () => (sEv().upwindAirIssues || 0) + (sEv().downstreamWaterIssues || 0), 0, '用風向、水流圖層調整工廠位置，並增設淨水。', true),
+      g('糧食自給率 %', () => sEv().foodRatio || 0, 100),
+      g('居民幸福度', () => sEv().happiness || 0, 70),
+      g('每季淨收（G）', sevN, 250)] },
+  { size: '12', seed: 'STORY6', tpl: 'any', diff: 'standard', clim: 'subtropical_humid', icon: '👑', name: '王國加冕', tag: '終局・特殊條件', learn: '綜合所有區位、環境、運輸概念',
+    intro: ['國王來信：「若你能在 12×12 的王畿之地打造經濟、民生、環境兼顧的模範之都，便冊封你為『大地理官』。」', '吉歐難得安靜：「大人，邱念、韋伯、風向、水流、海運、氣候……全都要用上了。」', '特殊條件：Lv5 住宅區、Lv3 魔導科技、Lv3 王都大市集。'],
+    outro: '加冕之日，萬民歡呼。每一條道路、每一片綠地，都是你親手規劃的。吉歐流著淚說：「恭喜你，大地理官。」',
+    goals: [g('住宅最高等級（Lv5）', () => sMaxLv('house'), 5, '單擊同一間住宅反覆升級到 Lv5。'),
+      g('魔導科技最高等級（Lv3）', () => sMaxLv('tech'), 3, '科技園區要緊鄰學院，再升級到 Lv3。'),
+      g('商業市集最高等級（Lv3）', () => sMaxLv('market'), 3, '單擊市集反覆升級到 Lv3。'),
+      g('森林公園', () => sCnt('park'), 3, '公園擋空汙、提升幸福。'),
+      g('上風空汙＋下游水汙問題（需為 0）', () => (sEv().upwindAirIssues || 0) + (sEv().downstreamWaterIssues || 0), 0, '用風向、水流圖層調整工廠位置，並增設淨水。', true),
+      g('糧食自給率 %', () => sEv().foodRatio || 0, 110),
+      g('環境永續分數', () => sEv().ecoScore || 0, 75),
+      g('居民幸福度', () => sEv().happiness || 0, 75),
+      g('綜合評分', () => sEv().totalScore || 0, 70),
+      g('每季淨收（G）', sevN, 400)] }
 ];
 
 const goalOk = g => g.le ? g.cur() <= g.tar : g.cur() >= g.tar;
@@ -3209,8 +3182,8 @@ function openStoryHub() {
     </button>`;
   }).join('');
   storyModal(`
-    <div class="text-center"><div class="text-3xl">📖</div><h2 class="text-xl font-black text-slate-900">領主傳記：六道關卡</h2>
-    <p class="text-xs font-bold text-slate-500">從 6×6 的小村落，一路發展到 12×12 的王都</p></div>
+    <div class="text-center"><div class="text-3xl">📖</div><h2 class="text-xl font-black text-slate-900">領主傳記：十道關卡</h2>
+    <p class="text-xs font-bold text-slate-500">從 6×6 的小村落，一路發展到 12×12 的王都（共 10 關）</p></div>
     <div class="space-y-2">${cards}</div>
     <label class="flex items-center gap-2 text-[11px] font-bold text-slate-600 cursor-pointer"><input type="checkbox" ${story.unlockAll ? 'checked' : ''} onchange="story.unlockAll=this.checked;openStoryHub()"> 🔓 教師模式：解鎖全部關卡</label>
     <button type="button" onclick="storyCloseModal()" class="w-full py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-xs font-black cursor-pointer">關閉</button>`);
@@ -3223,7 +3196,7 @@ function startChapter(i) {
   for (let k = 0; k < 8 && !sc; k++) {
     sc = buildProceduralMap({
       sizeOpt: ch.size, seedCode: `${ch.size}-${ch.seed}${k ? k : ''}`,
-      forcedTemplate: ch.tpl, difficulty: ch.diff, climateMode: 'random'
+      forcedTemplate: ch.tpl, difficulty: ch.diff, climateMode: 'custom', customClimateKey: ch.clim
     });
   }
   if (!sc) { showToast('關卡地圖生成失敗，請重試。', 'warn'); return; }
@@ -3237,7 +3210,7 @@ function startChapter(i) {
   const goals = ch.goals.map(g => `<li>${g.t}：${g.le ? '≤' : '≥'} <b>${g.tar}</b></li>`).join('');
   storyModal(`
     <div class="text-center"><div class="text-4xl">${ch.icon}</div>
-    <div class="text-[11px] font-black text-amber-600">第 ${i + 1} / 6 關・${ch.size}×${ch.size}・限 ${state.maxSeasons} 季</div>
+    <div class="text-[11px] font-black text-amber-600">第 ${i + 1} / 10 關・${ch.size}×${ch.size}・限 ${state.maxSeasons} 季</div>
     <h2 class="text-xl font-black text-slate-900">${ch.name}</h2></div>
     <div class="space-y-2">${dlg}</div>
     <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950">
@@ -3268,8 +3241,10 @@ function storyUpdatePanel() {
 /* ---- 結果畫面 ---- */
 function storyWin(i) {
   const ch = STORY[i];
-  const ratio = state.season / state.maxSeasons;
-  const stars = ratio <= 0.6 ? 3 : ratio <= 0.85 ? 2 : 1;
+  const used = state.ended ? state.season : state.season - 1;
+  const ratio = used / state.maxSeasons;
+  const th = i < 6 ? [0.85, 0.95] : [0.7, 0.9];
+  const stars = ratio <= th[0] ? 3 : ratio <= th[1] ? 2 : 1;
   story.cleared[i] = Math.max(story.cleared[i] || 0, stars);
   storySave();
   state.ended = true;
@@ -3279,9 +3254,9 @@ function storyWin(i) {
     <div class="text-center"><div class="text-5xl">${last ? '👑' : '🎉'}</div>
     <h2 class="text-xl font-black text-slate-900">${last ? '你成為了大地理官！' : `第 ${i + 1} 關過關！`}</h2>
     <div class="text-2xl font-black text-amber-500">${starText(stars)}</div>
-    <p class="text-[11px] font-bold text-slate-500">用了 ${state.season} / ${state.maxSeasons} 季（越快越多星）</p></div>
+    <p class="text-[11px] font-bold text-slate-500">用了 ${used} / ${state.maxSeasons} 季（${i < 6 ? '85%' : '70%'} 季數內完成得 ★★★）</p></div>
     <p class="text-sm text-slate-700 leading-relaxed">${ch.outro}</p>
-    ${last ? `<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-950">全部關卡累積 ${allStars} / 18 ★。你已完整走過從小村落到王都的區位規劃旅程！</div>` : ''}
+    ${last ? `<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-950">全部關卡累積 ${allStars} / 30 ★。你已完整走過從小村落到王都的區位規劃旅程！</div>` : ''}
     <div class="flex gap-2">
       <button type="button" onclick="openStoryHub()" class="flex-1 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-xs font-black cursor-pointer">關卡選單</button>
       ${last ? '' : `<button type="button" onclick="startChapter(${i + 1})" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-black cursor-pointer">下一關 ▶</button>`}
@@ -3332,6 +3307,280 @@ function storyLose(i) {
   btn.textContent = '📖 故事模式';
   btn.onclick = openStoryHub;
   anchor.parentNode.insertBefore(btn, anchor);
+})();
+
+</script>
+<script>
+/* =========================================================================
+   🎲 事件、🎓 預測題、🔍 失敗診斷模組
+   - 事件依「關卡」與「國家／區域」調整權重（故事模式用 sw，一般模式用 w）
+   - 國家事件取材自長期穩定的地理與經濟條件，不含即時新聞（避免資料過時）
+   - 每兩季結算前出一題預測題，答對 +60G
+   ========================================================================= */
+const pred = { on: true, right: 0, total: 0, asked: new Set(), lastSeason: 0 };
+let lastEventSeason = 0;
+
+const gAdd = n => { state.gold = Math.max(0, state.gold + n); };
+const sev = () => (story.active == null ? 1 : story.active < 2 ? 0.5 : story.active < 6 ? 0.75 : 1);               // 第 1 關災害損失減半
+const regionOf = n => ((typeof WORLD_100 !== 'undefined' && WORLD_100.find(x => x[0] === n)) || [])[2] || '';
+const DIRS8 = { '-1,0': '北', '1,0': '南', '0,1': '東', '0,-1': '西', '-1,1': '東北', '-1,-1': '西北', '1,1': '東南', '1,-1': '西南' };
+const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+
+/* 選項：delta 為負時依關卡縮放；fn 為額外效果 */
+function C(text, delta, log, fn) {
+  const v = delta < 0 ? -Math.round(-delta * sev()) : delta;
+  return { label: `${text}（${v >= 0 ? '+' : ''}${v}G）`, fn: () => { gAdd(v); if (fn) fn(); addLog(`${log} ${v >= 0 ? '+' : ''}${v}G`); } };
+}
+const inList = (c, list) => list.includes(c.cn);
+
+/* sw = 第1~6關權重；w = 一般模式權重 */
+const EVENTS = [
+  /* ---------- 通用地理事件 ---------- */
+  { id: 'smog', icon: '💨', title: '下風處居民空汙陳情', w: 3, sw: [0, 0, 1, 3, 1, 0, 1, 0, 2, 2], ok: c => c.ev.upwindAirIssues > 0,
+    d: '住宅區居民抗議工廠廢氣隨盛行風吹入，要求領主處置！', learn: '工業區位應放在住宅的「下風處」。',
+    ch: () => [C('發放醫療補貼並加裝濾網', -120, '🩺 處理空汙陳情。'), C('暫緩處置，收廠商稅金', 80, '🏭 民怨未平。')] },
+  { id: 'maritime_boom', icon: '🚢', title: '跨海航運商會投資', w: 3, sw: [0, 0, 0, 0, 0, 3, 1, 0, 2, 2], ok: c => c.ev.maritimeActive,
+    d: '多座海港連成航線，商會提議簽署貿易協定！', learn: '港口節點連線後，運費下降、島間資源得以流通。',
+    ch: () => [C('開放免稅轉運', 160, '⚓ 商會進駐。'), C('投資智慧港務（科技 +15%）', -80, '💎 港務研發。', () => { state.techBoost += 0.15; })] },
+  { id: 'drought', icon: '☀️', title: '異常乾旱與熱浪', w: 2, sw: [1, 2, 0, 0, 0, 0, 0, 4, 2, 2], ok: c => c.sc.annualRain < 700,
+    d: '本季降水銳減、氣溫攀升，農田面臨枯萎風險。', learn: '降水少的地區，水庫與灌溉決定農業上限。',
+    ch: () => [C('啟用緊急節水配給', -90, '💧 節水調度。'), C('順其自然（本季 +3°C、雨量 -220mm）', 0, '☀️ 熱浪乾旱。', () => { state.tempMod = 3; state.rainMod = -220; })] },
+  { id: 'caravan', icon: '🐫', title: '異國商隊與學者來訪', w: 2, sw: [3, 2, 3, 1, 1, 1, 2, 1, 1, 1], ok: () => true,
+    d: '遠方商隊與皇家學者團抵達領地，帶來資金與技術交流機會。', learn: '貿易與知識流動，是聚落成長的動力。',
+    ch: () => [C('舉辦博覽會促銷', 130, '🎉 博覽會成功。'), C('資助學者獎學金（科技 +20%）', -70, '🏛️ 學者合作。', () => { state.techBoost += 0.2; })] },
+  { id: 'storm', icon: '🌀', title: '強風暴襲擊沿岸', w: 2, sw: [1, 0, 0, 0, 0, 3, 0, 1, 2, 2], ok: c => c.sea && c.sc.summerTemp >= 23,
+    d: c => `${c.region === '北美洲' || c.region === '中南美洲' ? '颶風' : c.region === '東亞' || c.region === '東南亞' ? '颱風' : '熱帶氣旋'}逼近，沿岸低地面臨暴潮與強降雨。`, learn: '暖海水是熱帶氣旋的能量來源，沿岸低地風險最高。',
+    ch: () => [C('加固堤防並疏散低地', -100, '🛡️ 防災完成。'), C('照常營運、承受損失', -190, '🌀 風災損失。')] },
+  { id: 'flood', icon: '🌊', title: '豪雨與河川洪水', w: 2, sw: [0, 2, 1, 0, 2, 0, 0, 2, 2, 2], ok: c => c.river && c.sc.annualRain >= 1000 && sCnt('house') > 0,
+    d: '連日豪雨使河水暴漲，河岸的住宅與農田受威脅。', learn: '河岸平原肥沃卻易淹水；水庫可調節洪枯水位。',
+    ch: () => [C('緊急疏散與搶修', -90, '🚧 防洪搶修。'), C('觀望，不處理', -170, '🌊 洪水損失。')] },
+  { id: 'quake', icon: '🌋', title: '地震警報', w: 1, sw: [0, 0, 0, 0, 0, 0, 0, 0, 1, 3], ok: c => c.mtn,
+    d: '山區板塊活動頻繁，氣象精靈偵測到強烈地震的前兆。', learn: '造山帶與板塊交界處地震較多，建築耐震很重要。',
+    ch: () => [C('建築耐震補強', -110, '🏗️ 耐震補強。'), C('不補強', -210, '🌋 地震受損。')] },
+  { id: 'price_up', icon: '📈', title: '國際糧價上漲', w: 2, sw: [2, 1, 2, 1, 1, 1, 1, 1, 1, 1], ok: c => c.ev.foodRatio >= 125,
+    d: '外地歉收，糧價飆升，你的糧食出現餘裕。', learn: '糧食自給有餘，才有出口與談判的空間。',
+    ch: () => [C('出口剩餘糧食', 140, '🌾 出口獲利。'), C('保留糧倉備荒', 40, '🏚️ 儲糧備用。')] },
+  { id: 'shortage', icon: '📉', title: '糧食供應吃緊', w: 2, sw: [2, 2, 2, 1, 1, 1, 1, 3, 2, 2], ok: c => c.ev.foodRatio < 90,
+    d: '領地糧食不足，市場開始出現搶購。', learn: '糧食自給率偏低時，民生與幸福度最先受影響。',
+    ch: () => [C('緊急進口糧食', -120, '🚚 進口糧食。'), C('限量配給', -30, '🍞 配給糧食。', () => { state.gold = Math.max(0, state.gold - 20); })] },
+  { id: 'water_complaint', icon: '🐟', title: '下游居民陳情水質惡化', w: 2, sw: [0, 0, 0, 1, 3, 0, 0, 1, 2, 2], ok: c => c.ev.downstreamWaterIssues > 0,
+    d: '河川下游的居民發現魚群死亡，懷疑上游工廠排放汙水。', learn: '水汙染沿河向下游累積，淨水設施可攔截。',
+    ch: () => [C('補助淨水並開罰', -100, '💧 處理水汙。'), C('先不處理', 70, '⚠️ 民怨累積。')] },
+  { id: 'mine_boom', icon: '⛏️', title: '礦價飆漲', w: 2, sw: [0, 0, 0, 3, 1, 0, 0, 0, 1, 1], ok: c => c.mine && sCnt('heavy') > 0,
+    d: '國際鐵礦價格大漲，鋼鐵原料成為搶手貨。', learn: '重工業靠近原料地與港口可降低運費（韋伯區位論）。',
+    ch: () => [C('趁高價出售庫存', 150, '⛏️ 礦價獲利。'), C('簽長期供貨合約', 60, '📜 長約穩定。')] },
+  { id: 'pirates', icon: '🏴‍☠️', title: '航線遭海盜騷擾', w: 2, sw: [0, 0, 0, 0, 0, 3, 0, 0, 2, 2], ok: c => c.ev.maritimeActive,
+    d: '商船在海上航線頻遭襲擊，船公司要求保護。', learn: '海運便宜但依賴航線安全與海峽通行。',
+    ch: () => [C('組織護航船隊', -90, '🛡️ 護航。'), C('改走較遠的安全航線', -50, '🧭 繞道。')] },
+
+  /* ---------- 區域與國家事件 ---------- */
+  { id: 'monsoon', icon: '🌧️', title: '季風晚到／暴雨', w: 4, ok: c => c.region === '南亞',
+    d: '夏季西南季風帶來全年大部分降雨；來得早晚與強弱，決定收成與洪澇。', learn: '季風區降水高度集中於夏季，水資源需跨季調度。',
+    ch: () => [C('建立預警並蓄水', -90, '☔ 季風預警。'), C('依賴好年成', -170, '🌧️ 季風失調。')] },
+  { id: 'oil', icon: '🛢️', title: '國際油價波動', w: 4, ok: c => inList(c, ['沙烏地阿拉伯', '阿聯酋', '卡達', '伊拉克', '伊朗', '阿曼', '挪威', '俄羅斯', '奈及利亞', '委內瑞拉', '阿爾及利亞', '安哥拉', '哈薩克']),
+    d: c => `${c.cn}的財政高度依賴能源出口，油價大幅波動。`, learn: '過度依賴單一資源易受價格牽動，需多元化產業。',
+    ch: () => [C('高價多賣、獲利了結', 170, '🛢️ 賣出油氣。'), C('投入多元產業（科技 +10%）', 60, '🏭 產業多元化。', () => { state.techBoost += 0.1; })] },
+  { id: 'wildfire', icon: '🔥', title: '野火季來臨', w: 4, ok: c => inList(c, ['澳洲', '加拿大', '希臘', '葡萄牙', '西班牙', '美國', '智利']),
+    d: c => `${c.cn}夏季乾熱、植被易燃，森林野火蔓延至農牧區邊緣。`, learn: '夏乾冬雨（地中海型）與乾熱氣候是野火高風險區。',
+    ch: () => [C('開闢防火帶並增設巡護', -90, '🚒 防火準備。'), C('不做預防', -200, '🔥 野火損失。')] },
+  { id: 'enso', icon: '🐟', title: '聖嬰現象', w: 4, ok: c => inList(c, ['秘魯', '厄瓜多', '智利', '哥倫比亞', '印尼', '澳洲']),
+    d: c => `太平洋暖水異常移動，${c.cn}出現漁獲驟減與局部乾旱／豪雨。`, learn: '聖嬰使秘魯外海湧升流減弱，也改變東南亞與澳洲降雨。',
+    ch: () => [C('漁業轉型並投保', -80, '🛡️ 災害保險。'), C('照常作業', -150, '🐟 漁獲減產。')] },
+  { id: 'volcano', icon: '🌋', title: '火山活動', w: 4, ok: c => inList(c, ['印尼', '菲律賓', '日本', '冰島', '智利', '厄瓜多', '紐西蘭', '巴布亞紐幾內亞', '義大利', '墨西哥']),
+    d: c => `${c.cn}位於板塊交界的火山帶，火山灰影響交通與農田，也留下肥沃土壤。`, learn: '火山灰土肥沃、地熱豐富——災害與資源並存。',
+    ch: () => [C('立即清灰與疏散', -90, '🌋 清灰疏散。'), C('開發地熱與火山觀光', 100, '♨️ 地熱觀光。')] },
+  { id: 'rhine', icon: '🚢', title: '內河低水位', w: 4, ok: c => inList(c, ['德國', '法國', '荷蘭', '瑞士', '比利時', '奧地利']),
+    d: c => `乾旱夏季使${c.cn}周邊大河水位偏低，駁船載重減少、運價上漲。`, learn: '內河航運量大成本低，但受水位影響。',
+    ch: () => [C('改走鐵路與道路分流', -80, '🚆 運輸分流。'), C('等水位回升、延遲出貨', -140, '⏳ 出貨延遲。')] },
+  { id: 'locust', icon: '🦗', title: '蝗災與乾旱', w: 4, ok: c => c.region === '非洲',
+    d: c => `${c.cn}所在的非洲部分地區，在特定氣候下可能出現蝗群遷移，威脅農田。`, learn: '乾旱後的暴雨可促成蝗蟲大量繁殖，需跨國聯防。',
+    ch: () => [C('跨國聯防與噴藥', -90, '🦗 聯防蝗災。'), C('放任不處理', -180, '🌾 蝗害損失。')] },
+  { id: 'malacca', icon: '⚓', title: '海峽航運大增', w: 4, ok: c => inList(c, ['新加坡', '馬來西亞', '印尼']),
+    d: '麻六甲海峽是連結印度洋與太平洋的咽喉，船舶流量攀升。', learn: '海峽與咽喉點是航運要地，帶動港口轉運產業。',
+    ch: () => [C('優惠轉運費吸引船公司', 130, '🚢 轉運增加。'), C('投資智慧港務（科技 +15%）', -80, '💎 智慧港務。', () => { state.techBoost += 0.15; })] },
+  { id: 'glacier', icon: '🧊', title: '冰河退縮', w: 4, ok: c => inList(c, ['瑞士', '奧地利', '尼泊爾', '不丹', '秘魯', '玻利維亞', '紐西蘭', '冰島']),
+    d: c => `氣候暖化使${c.cn}的冰河退縮：短期融水增加，長期水源減少，並提高山崩風險。`, learn: '高山冰河是河川的天然水塔。',
+    ch: () => [C('建立監測與蓄水設施', -100, '🏔️ 監測蓄水。'), C('先不處理', -130, '🧊 水源不穩。')] },
+  { id: 'desal', icon: '🏜️', title: '水資源緊繃', w: 4, ok: c => inList(c, ['以色列', '約旦', '沙烏地阿拉伯', '阿聯酋', '卡達', '阿曼']),
+    d: c => `${c.cn}降雨稀少，用水依賴海水淡化與地下水。`, learn: '乾燥區水資源稀缺，淡化與再生水耗能高。',
+    ch: () => [C('興建海水淡化與再生水', -110, '💧 淡化供水。'), C('抽取地下水應急', -40, '⚠️ 地下水下降。')] },
+  { id: 'taiwan_chip', icon: '💎', title: '科技園區吃緊的水與電', w: 5, ok: c => c.cn === '台灣',
+    d: '先進製程需要大量穩定的水與電，而台灣降雨集中於梅雨與颱風季，水庫蓄水豐枯不均。', learn: '降雨的時空分布不均，需要調度與節水。',
+    ch: () => [C('投資再生水與節水（科技 +10%）', -100, '💧 再生水。', () => { state.techBoost += 0.1; }), C('優先供水科技廠、縮減農業用水', 110, '🏭 優先供水。')] },
+  { id: 'japan_tsunami', icon: '🌊', title: '近海地震與海嘯警報', w: 5, ok: c => c.cn === '日本',
+    d: '日本位於環太平洋地震帶，近海地震可能引發海嘯警報。', learn: '板塊交界地震頻繁，沿海需防潮堤與避難規劃。',
+    ch: () => [C('升級防潮堤與避難路線', -130, '🛡️ 防潮堤。'), C('只發布警報、不補強', -200, '🌊 受損。')] },
+  { id: 'nl_dike', icon: '🌷', title: '海平面上升與圩田', w: 5, ok: c => c.cn === '荷蘭',
+    d: '荷蘭約四分之一國土低於海平面，海平面上升與暴潮威脅圩田。', learn: '與水共存：除了築堤，也可「讓地於水」。',
+    ch: () => [C('擴建防潮閘與排水系統', -120, '🧱 擴建堤防。'), C('「讓地於水」開闢洪氾區', -60, '🌿 讓地於水。'), C('放任不管', -240, '🌊 圩田受損。')] },
+  { id: 'egypt_nile', icon: '🏺', title: '尼羅河水權與運河', w: 5, ok: c => c.cn === '埃及',
+    d: '埃及人口集中於尼羅河谷與三角洲；上游水壩引發水權談判，運河航運收入也受國際局勢影響。', learn: '跨國河流的上下游水權，是重要的地緣議題。',
+    ch: () => [C('水權談判並推廣節水灌溉', -80, '🤝 水權談判。'), C('提高運河通行服務費', 120, '🚢 運河收入。')] }
+];
+
+function evCtx() {
+  const sc = state.scenario, cells = sAll();
+  return { ev: sEv(), sc, cn: sc.countryName || '', region: regionOf(sc.countryName),
+    sea: cells.some(t => t.code === 'S' || t.code === 'C'), river: (sc.riverFlow || []).length > 0,
+    mtn: cells.some(t => t.code === 'M'), mine: cells.some(t => t.code === 'X') };
+}
+
+function pickEvent() {
+  const c = evCtx();
+  const pool = EVENTS.filter(e => e.ok(c) && !state.firedEvents.has(e.id)).map(e => {
+    const w = story.active != null && e.sw ? e.sw[story.active] : (story.active != null ? 0 : e.w);
+    return { e, w };
+  }).filter(x => x.w > 0);
+  const total = pool.reduce((s, x) => s + x.w, 0);
+  if (!total) return null;
+  let r = Math.random() * total;
+  for (const x of pool) { if ((r -= x.w) <= 0) return { e: x.e, c }; }
+  return { e: pool[0].e, c };
+}
+
+maybeTriggerEvent = function () {
+  if (state.season < 2 || state.season - lastEventSeason < 2) return;
+  if (Math.random() > (story.active != null && story.active < 2 ? 0.4 : 0.6)) return;
+  const pk = pickEvent(); if (!pk) return;
+  const { e, c } = pk, choices = e.ch();
+  state.firedEvents.add(e.id); lastEventSeason = state.season;
+  document.getElementById('ev-icon').textContent = e.icon;
+  document.getElementById('ev-title').textContent = e.title;
+  document.getElementById('ev-desc').innerHTML = `${typeof e.d === 'function' ? e.d(c) : e.d}<span class="block mt-1.5 text-[11px] font-bold text-emerald-700">📚 地理小知識：${e.learn}</span>`;
+  document.getElementById('ev-choices').innerHTML = choices.map((ch, i) =>
+    `<button onclick="resolveEvent(${i})" class="w-full text-left p-3 rounded-xl border-2 border-indigo-200 bg-indigo-50/50 hover:bg-indigo-100 font-black text-xs text-slate-800 cursor-pointer">${ch.label}</button>`).join('');
+  window._activeEventChoices = choices;
+  const m = document.getElementById('event-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+};
+
+/* ---------- 🎓 預測題 ---------- */
+function genPred() {
+  const sc = state.scenario, w = WIND_MAP[sc.windKey] || WIND_MAP.W, cells = sAll(), N = state.gridSize;
+  const hasHeavy = cells.some(t => t.building && (BUILDINGS[t.building].poll || 0) >= 5);
+  const qs = [];
+  const mc = (id, q, right, wrong, why) => { const opts = shuffle([right, ...shuffle(wrong).slice(0, 3)]); qs.push({ id, q, opts, ans: opts.indexOf(right), why }); };
+  if (hasHeavy) {
+    const right = DIRS8[`${w.dr},${w.dc}`];
+    mc('wind', `目前盛行風是「${w.label}」。你的重工業排出的廢氣，主要會飄向哪個方向？`, right, Object.values(DIRS8).filter(x => x !== right),
+      `風向標示的括號是「吹向」的方向，所以煙會往${right}側飄。住宅應避開工廠的${right}側（下風處）。`);
+  }
+  if ((sc.riverFlow || []).length) mc('river', '工廠排出的水汙染，對河川的哪個位置影響最大？', '下游的居民與農田', ['上游的居民與農田', '所有位置影響相同', '只影響河口以外的海域'], '河水由上游往下游流動，汙染物沿途累積，所以下游受害最大。');
+  const t = sc.summerTemp, r = sc.annualRain;
+  const crop = r >= 1100 && t >= 23 ? '水稻' : r < 700 ? '小麥（耐旱）' : (t <= 20 && r >= 800) ? '酪農牧草' : '園藝果園';
+  mc('crop', `你的領地年雨量約 ${r} mm、夏均溫約 ${t}°C。下列哪種農業最適合？`, crop, ['水稻', '小麥（耐旱）', '酪農牧草', '園藝果園'].filter(x => x !== crop),
+    `水稻需高溫多雨；小麥耐旱、可種在較乾地區；酪農偏好涼濕；果園喜歡日照充足的乾夏丘陵。此地 ${r} mm、${t}°C，最適合${crop}。`);
+  mc('weber', '鋼鐵重化工業原料笨重、運費高。依韋伯區位論，最適合設在哪裡？', '靠近礦區或港口（原料地）', ['住宅區正中央', '學院旁邊', '公園旁邊'], '韋伯區位論：原料笨重的工業，應靠近原料或運輸節點以降低運費。');
+  mc('christ', '牛奶、鮮果容易腐壞。依邱念圈理論，應該離市集較…？', '近', ['遠', '無所謂', '必須設在山區'], '易腐壞、運費高的農產品應靠近市場，這是邱念圈的核心概念。');
+  if (cells.some(t => t.code === 'M')) mc('shadow', '盛行風越過山脈時，哪一側通常雨量較少？', '背風坡', ['迎風坡', '兩側一樣多', '山頂以上的海岸'], '潮濕空氣在迎風坡被迫抬升降雨，越過山頂後變乾，形成背風坡的雨影區。');
+  if (cells.some(t => t.code === 'S' || t.code === 'C')) mc('port', '兩座以上海港連成航線，最主要的好處是？', '降低運費並連結分散的資源', ['讓降雨量增加', '讓住宅變多', '讓空氣更乾淨'], '海運量大成本低，港口節點連線能把分散島嶼的生產與市場串起來。');
+  if (sCnt('tech') > 0 && sCnt('academy') === 0) mc('tech', '魔導科技園區為何需要緊鄰學院？', '需要人才與知識的集聚', ['因為學院會產生廢氣', '因為學院靠近海邊', '因為科技廠需要大量木材'], '高科技產業依賴人才與研發，常集聚在大學或研究機構周邊。');
+  const fresh = qs.filter(q => !pred.asked.has(q.id));
+  const pool = fresh.length ? fresh : qs;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function askPrediction(done) {
+  const q = genPred(); if (!q) { done(); return; }
+  pred.asked.add(q.id); pred.lastSeason = state.season;
+  window._predDone = done; window._predQ = q;
+  storyModal(`
+    <div class="text-center"><div class="text-3xl">🎓</div><h2 class="text-lg font-black text-slate-900">季前預測題</h2>
+    <p class="text-[11px] font-bold text-slate-500">先想一想，再結算本季（答對 +60G）</p></div>
+    <p class="text-sm font-black text-slate-800 leading-relaxed">${q.q}</p>
+    <div id="pred-opts" class="space-y-2">${q.opts.map((o, i) => `<button type="button" onclick="answerPred(${i})" class="w-full text-left p-3 rounded-xl border-2 border-indigo-200 bg-indigo-50/60 hover:bg-indigo-100 text-xs font-black cursor-pointer">${o}</button>`).join('')}</div>
+    <div id="pred-result" class="hidden space-y-2"></div>
+    <button type="button" onclick="pred.on=false;storyCloseModal();window._predDone()" class="text-[10px] font-bold text-slate-400 underline cursor-pointer">不再出預測題</button>`);
+}
+function answerPred(i) {
+  const q = window._predQ, ok = i === q.ans;
+  pred.total++; if (ok) { pred.right++; gAdd(60); }
+  document.querySelectorAll('#pred-opts button').forEach((b, k) => {
+    b.disabled = true; b.classList.remove('hover:bg-indigo-100');
+    if (k === q.ans) b.className = 'w-full text-left p-3 rounded-xl border-2 border-emerald-400 bg-emerald-50 text-xs font-black';
+    else if (k === i) b.className = 'w-full text-left p-3 rounded-xl border-2 border-rose-300 bg-rose-50 text-xs font-black';
+  });
+  const r = document.getElementById('pred-result'); r.classList.remove('hidden');
+  r.innerHTML = `<div class="p-3 rounded-2xl ${ok ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'} border text-xs leading-relaxed">
+    <div class="font-black">${ok ? '✅ 答對了！金庫 +60G' : '❌ 差一點！'}</div><div>📚 ${q.why}</div></div>
+    <button type="button" onclick="storyCloseModal();window._predDone()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-sm font-black cursor-pointer">繼續結算本季 ▶</button>`;
+  recalculateAndRender();
+}
+
+/* ---------- 🔍 失敗診斷 ---------- */
+function storyDiagnose(g) {
+  if (g.tip) return g.tip;
+  const ev = sEv(), cur = g.cur(), gap = g.le ? cur - g.tar : g.tar - cur;
+  const t = g.t;
+  if (/糧食/.test(t)) return ev.wrongCropIssues > 0 ? `有 ${ev.wrongCropIssues} 處作物不適合當地氣候。先看「氣候」圖層：高溫多雨宜水稻、乾涼宜小麥。` : `糧食缺口 ${gap}%。住宅每層耗糧 17，可升級農田（可疊到 Lv3）或增設魚塭。`;
+  if (/淨收/.test(t)) {
+    if (ev.laborDemand > ev.laborSupply) return `勞動力不足（需求 ${ev.laborDemand}、供給 ${ev.laborSupply}），產出被打折。多蓋或升級住宅。`;
+    if (ev.techNoAcademyCount > 0) return `${ev.techNoAcademyCount} 座科技園區沒有鄰近學院，收益大減。`;
+    if (ev.wrongCropIssues > 0) return `${ev.wrongCropIssues} 處作物與氣候不合，減產。`;
+    return `淨收還差 ${gap}G。把產出建築靠近道路與市集（邱念圈），並升級高報酬建築。維護費 ${ev.totalUpkeep}G，別蓋過多低效建築。`;
+  }
+  if (/幸福/.test(t)) return ev.foodRatio < 80 ? `糧食自給率只有 ${ev.foodRatio}%，居民吃不飽最先影響幸福。` : ev.laborDemand > ev.laborSupply ? '勞動力不足，居民負擔重。' : ev.upwindAirIssues > 0 ? `有 ${ev.upwindAirIssues} 處住宅在工廠下風處受空汙。用「風向」圖層調整位置或增設公園。` : '增設森林公園、降低住宅區周邊汙染，可提升幸福。';
+  if (/永續|環境/.test(t)) return `汙染值偏高（${ev.netPoll}）。先切「汙染」圖層找來源，用公園攔空汙、淨水設施攔水汙。`;
+  if (/上風|下游|汙/.test(t)) return `上風空汙 ${ev.upwindAirIssues || 0} 處、下游水汙 ${ev.downstreamWaterIssues || 0} 處。重工業應放在住宅的「下風處」與河流「下游」之外。`;
+  if (/綜合評分/.test(t)) {
+    const parts = [['經濟', ev.econScore], ['糧食', Math.min(100, ev.foodRatio)], ['幸福', ev.happiness], ['永續', ev.ecoScore]].sort((a, b) => a[1] - b[1]);
+    return `最弱的是「${parts[0][0]}」（${parts[0][1]}），其次是「${parts[1][0]}」（${parts[1][1]}）。`;
+  }
+  return `還差 ${gap} 個（級）。先確認地形可建、資金足夠，再優先補齊這項。`;
+}
+const _lose = storyLose, _win = storyWin;
+storyLose = function (i) {
+  const ch = STORY[i];
+  const miss = ch.goals.filter(g => !goalOk(g)).map(g => `<li class="mb-1"><b>${g.t}</b>：目前 ${g.cur()}，目標 ${g.le ? '≤' : '≥'}${g.tar}<br><span class="text-rose-800">🔍 ${storyDiagnose(g)}</span></li>`).join('');
+  storyModal(`
+    <div class="text-center"><div class="text-4xl">⏳</div><h2 class="text-xl font-black text-slate-900">季數用盡，尚未達標</h2></div>
+    <p class="text-sm text-slate-700">吉歐：「別灰心！我幫你找出原因了。」</p>
+    <div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-950 max-h-64 overflow-y-auto"><div class="font-black mb-1">未達成項目與診斷</div><ul class="list-none">${miss}</ul></div>
+    ${pred.total ? `<div class="text-[11px] font-bold text-slate-500">🎓 預測題：${pred.right}/${pred.total} 題答對</div>` : ''}
+    <div class="flex gap-2">
+      <button type="button" onclick="openStoryHub()" class="flex-1 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-xs font-black cursor-pointer">關卡選單</button>
+      <button type="button" onclick="startChapter(${i})" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 text-white text-xs font-black cursor-pointer">🔁 重新挑戰</button>
+    </div>`);
+};
+storyWin = function (i) {
+  _win(i);
+  if (pred.total) {
+    const row = document.querySelector('#story-modal-body .flex.gap-2');
+    if (row) row.insertAdjacentHTML('beforebegin', `<div class="text-[11px] font-bold text-slate-500 text-center">🎓 預測題：${pred.right}/${pred.total} 題答對</div>`);
+  }
+};
+
+
+/* ---------- 📖 右側建議欄：加入「任務下一步」 ---------- */
+(function hookAdvisor() {
+  const _ra = renderAdvisor;
+  renderAdvisor = function (ev) {
+    _ra(ev);
+    if (story.active == null) return;
+    const ch = STORY[story.active], todo = ch.goals.filter(x => !goalOk(x)).slice(0, 3);
+    const box = document.getElementById('geo-tips'); if (!box) return;
+    const html = todo.length
+      ? `<div class="p-1.5 rounded-xl border-2 border-amber-400 bg-amber-50 text-amber-950 font-bold leading-snug"><div class="font-black mb-0.5">📖 任務下一步</div>${todo.map(x => `<div class="mb-0.5">▫️ <b>${x.t}</b>（${x.cur()}/${x.le ? '≤' : ''}${x.tar}）<br><span class="font-medium">${storyDiagnose(x)}</span></div>`).join('')}</div>`
+      : `<div class="p-1.5 rounded-xl border-2 border-emerald-400 bg-emerald-50 text-emerald-900 font-black">✅ 條件已全數達成！按「結算本季」即可過關。</div>`;
+    box.insertAdjacentHTML('afterbegin', html);
+  };
+})();
+
+/* ---------- 掛鉤與按鈕 ---------- */
+(function hook2() {
+  const _adv = advanceSeason, _init = initFromScenario;
+  advanceSeason = function () {
+    if (!pred.on || state.ended || state.season < 2 || state.season % 2 !== 0 || pred.lastSeason === state.season) return _adv();
+    askPrediction(() => _adv());
+  };
+  initFromScenario = function (sc, blind) { pred.right = 0; pred.total = 0; pred.asked.clear(); pred.lastSeason = 0; lastEventSeason = 0; _init(sc, blind); };
+  const anchor = document.getElementById('story-header-btn');
+  if (anchor) {
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'px-2 py-1.5 rounded-xl bg-violet-100 hover:bg-violet-200 text-violet-800 text-[11px] font-black cursor-pointer';
+    const sync = () => { b.textContent = pred.on ? '🎓 預測題：開' : '🎓 預測題：關'; };
+    b.onclick = () => { pred.on = !pred.on; sync(); showToast(pred.on ? '已開啟季前預測題' : '已關閉季前預測題', 'info'); };
+    sync(); anchor.parentNode.insertBefore(b, anchor);
+  }
 })();
 
 </script>
