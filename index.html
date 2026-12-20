@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>異世界領主：地理開拓日誌（10故事）GIS規劃</title>
+  <title>異世界領主：地理開拓日誌（含故事模式）｜100國輪廓×多尺寸×GIS規劃</title>
   <!-- 載入 Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- 載入 Inter 與繁體中文 Noto Sans TC 字型 -->
@@ -295,7 +295,7 @@
             🌍 全球 100 國真實輪廓 × 6×6～12×12 多尺寸 × 跨海海運連線
           </div>
           <h2 class="text-xl sm:text-2xl font-black text-slate-900">選擇您的受封領地</h2>
-          <button type="button" onclick="openStoryHub()" class="mt-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-white text-xs font-black shadow cursor-pointer">📖 進入故事模式（10 道關卡：6×6 → 12×12）</button>
+          <button type="button" onclick="openStoryHub()" class="mt-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-white text-xs font-black shadow cursor-pointer">📖 進入故事模式（四大古文明・12 幕）</button>
         </div>
         <button type="button" onclick="closeScenarioModal()" id="close-scenario-btn" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black cursor-pointer">關閉 ✕</button>
       </div>
@@ -657,13 +657,30 @@
     function getBuildingDisplayName(bId, terrain) {
       const b = BUILDINGS[bId];
       if (!b) return '';
+      const civ = (typeof story !== 'undefined' && story.active != null && typeof STORY !== 'undefined') ? STORY[story.active].civ : '';
+      const ancientNames = {
+        rice: civ === '古埃及' ? '尼羅河灌溉田' : civ === '美索不達米亞' ? '兩河灌溉田' : civ === '古印度' ? '河谷農田' : civ === '古中國' ? '粟黍農田' : b.name,
+        wheat: civ ? '旱作農田' : b.name,
+        food_mill: civ ? '穀物加工作坊' : b.name,
+        textile: civ ? '手工織造作坊' : b.name,
+        heavy: civ ? '冶金工坊' : b.name,
+        tech: civ ? '工匠與知識作坊' : b.name,
+        house: civ ? '民居' : b.name,
+        market: civ ? '市集' : b.name,
+        harbor: civ ? '河港／港埠' : b.name,
+        road: civ ? '道路' : b.name,
+        academy: civ ? '神廟與學堂' : b.name,
+        park: civ ? '公共綠地' : b.name,
+        water_plant: civ ? '渠道清理與沉澱池' : b.name,
+        reservoir: civ ? '蓄水池與灌溉設施' : b.name
+      };
       if (bId === 'aquaculture') {
         if (terrain === 'sea') return '海洋箱網';
         if (terrain === 'river') return '河川箱網';
         if (terrain === 'coast') return '沿海魚塭';
         return '內陸魚塭';
       }
-      return b.name;
+      return ancientNames[bId] || b.name;
     }
 
     /* =========================================================================
@@ -2441,7 +2458,7 @@
         const capTag = b.maxLevel > 1 ? `<span class="text-[8.5px] font-black px-1 rounded bg-purple-100 text-purple-800">×${b.maxLevel}</span>` : '';
         return `<button onclick="selectTool('${b.id}')" class="text-left p-1.5 rounded-xl border-2 transition cursor-pointer ${active ? 'border-amber-500 bg-amber-50 shadow-sm' : 'border-slate-200 bg-white hover:border-emerald-400'}">
           <div class="flex items-center justify-between gap-1">
-            <span class="font-black text-[11px] text-slate-900 truncate">${b.icon}${b.name}</span>
+            <span class="font-black text-[11px] text-slate-900 truncate">${b.icon}${getBuildingDisplayName(b.id, '')}</span>
             <span class="text-[9.5px] font-black px-1 rounded bg-amber-100 text-amber-900 shrink-0">${b.cost}G</span>
           </div>
           <div class="flex items-center justify-between gap-1 mt-0.5">
@@ -2472,7 +2489,7 @@
       else {
         const b = BUILDINGS[state.selectedTool];
         const capInfo = b.maxLevel > 1 ? `・單擊可疊至Lv${b.maxLevel}` : '';
-        badge.textContent = `目前工具：${b.icon} ${b.name}（${b.cost}G${capInfo}）`;
+        badge.textContent = `目前工具：${b.icon} ${getBuildingDisplayName(b.id, '')}（${b.cost}G${capInfo}）`;
       }
     }
 
@@ -2525,7 +2542,7 @@
       if (!canBuildOnTerrain(b, t)) {
         if (!isDrag) {
           if (b.id === 'aquaculture') dragState.lastWarn = '「魚塭箱網」僅能建於海域、河川、海岸或平原！';
-          else if (b.onlyTerrain && t.terrain !== b.onlyTerrain) dragState.lastWarn = `「${b.name}」僅能建於海岸地帶！`;
+          else if (b.onlyTerrain && t.terrain !== b.onlyTerrain) dragState.lastWarn = `「${getBuildingDisplayName(b.id, '')}」僅能建於海岸地帶！`;
           else dragState.lastWarn = `「${t.terrainName}」無法興建！`;
         }
         return false;
@@ -2609,7 +2626,7 @@
       dragState.active = false;
       if (dragState.count > 1) {
         if (dragState.tool === 'demolish') showToast(`🪓 連續降級／拆除 ${dragState.count} 處（退回 +${dragState.goldDelta}G）`, 'info');
-        else { const b = BUILDINGS[dragState.tool]; showToast(`${b.icon} 連續興建 ${dragState.count} 座「${b.name}」（${dragState.goldDelta}G）`, 'success'); }
+        else { const b = BUILDINGS[dragState.tool]; showToast(`${b.icon} 連續興建 ${dragState.count} 座「${getBuildingDisplayName(b.id, '')}」（${dragState.goldDelta}G）`, 'success'); }
       } else if (dragState.count === 1 && dragState.singleInfo) {
         const si = dragState.singleInfo;
         if (si.mode === 'downgrade') showToast(`已將「${si.name}」降至 Lv${si.to}，退回 +${si.refund}G`, 'info');
@@ -3025,7 +3042,7 @@
   </script>
 <script>
 /* =========================================================================
-   📖 故事模式模組：六道關卡（6×6 → 12×12）
+   📖 故事模式模組：四大古文明十二幕（6×6 → 10×10）
    不改動原遊戲規則，只在開局、每季結算、結局三個節點掛鉤。
    想調整難度：直接改下方 STORY 陣列中各關的 goals（tar 為目標值）。
    ========================================================================= */
@@ -3042,93 +3059,64 @@ const sMaxLv = id => sAll().filter(t => t.building === id).reduce((m, t) => Math
 const sCat = cat => sAll().filter(t => t.building && BUILDINGS[t.building].cat === cat).length;
 const sEv = () => state.lastEval || {};
 
-/* ---- 六道關卡 ----
+/* ---- 四大文明十二幕關卡 ----
    cur：目前數值　tar：目標　le:true 代表「越低越好」（≤目標才算達成） */
 /* 目標欄位：g(t標題, cur, tar, tip提示, le越低越好) */
 const g = (t, cur, tar, tip, le) => ({ t, cur, tar, tip, le });
 const sevN = () => sEv().netIncome || 0;
 const STORY = [
-  { size: '6', seed: 'STORY1', tpl: 'any', diff: 'standard', clim: 'subtropical_humid', icon: '🏕️', name: '初臨荒原', tag: '基本建設', learn: '平原、道路與基本民生',
-    intro: ['皇室的馬車在荒原前停下。你成為這片 6×6 小領地的新領主。', '精靈吉歐：「領主大人，先別急！居民要吃飯、要住屋、物資要有路。先把這三件事做好吧！」', '提示：右側「地理精靈建議」會告訴你下一步該做什麼。'],
-    outro: '炊煙升起，孩子們在田埂上奔跑。吉歐繞著你飛：「這片荒原有名字了——它叫『家』！」',
-    goals: [g('農業設施（田／牧場／魚塭）', () => sCat('agri'), 2, '建築選單選「水稻田」或「小麥田」，蓋在平原上。'),
-      g('領民住宅', () => sCnt('house'), 2, '選「領民住宅」，蓋在農田旁；住宅提供勞動力。'),
-      g('聯外大道', () => sCnt('road'), 1, '「聯外大道」只要 12G，連接住宅與農田可降低運費。'),
-      g('糧食自給率 %', () => sEv().foodRatio || 0, 90)] },
-  { size: '6', seed: 'STORY2B', tpl: 'any', diff: 'standard', clim: 'temperate_oceanic', icon: '💧', name: '河岸的水與田', tag: '水源與農業', learn: '農業與水源、氣候的關係',
-    intro: ['村子穩定了，但吉歐指著天空：「降雨決定田地的命運。」', '「水稻要靠河或水庫、小麥比較耐旱。先看「氣候」圖層，再決定種什麼。」', '這一關的重點：農業要配合水源。'],
-    outro: '田裡的水波映著夕陽，今年的收成比去年多了一倍。',
-    goals: [g('農業設施', () => sCat('agri'), 4, '看「氣候」圖層：多雨處種水稻，較乾處種小麥。'),
-      g('灌溉水庫', () => sCnt('reservoir'), 1, '選「灌溉水庫」，放在農田旁，可供應附近 2 格的水。'),
-      g('領民住宅', () => sCnt('house'), 2, '住宅放在農田附近，提供勞動力。'),
-      g('糧食自給率 %', () => sEv().foodRatio || 0, 100)] },
-  { size: '8', seed: 'STORY2', tpl: 'peninsula', diff: 'standard', clim: 'temperate_oceanic', icon: '🏪', name: '市集的第一聲吆喝', tag: '邱念圈', learn: '邱念圈：市集與農業的距離',
-    intro: ['商人們聽說這裡糧食充足，陸續湧入。', '吉歐：「邱念說過，越靠近市場，越適合種容易腐壞、運費高的作物。市集放哪，決定土地怎麼用！」', '這一關：把生產、加工、販售、居住串成產業鏈。'],
-    outro: '市集人聲鼎沸，麵包香飄過半個半島。',
-    goals: [g('商業市集', () => sCnt('market'), 1, '選「商業市集」，放在住宅與農田之間。'),
-      g('農業設施', () => sCat('agri'), 5, '農田靠近市集與道路，收益更高。'),
-      g('住宅總等級', () => sLv('house'), 4, '單擊已蓋好的住宅可原地升級，不必占用新土地。'),
-      g('每季淨收（G）', sevN, 60)] },
-  { size: '8', seed: 'STORY3', tpl: 'any', diff: 'standard', clim: 'subtropical_humid', icon: '🏭', name: '風向與工廠', tag: '工業區位', learn: '盛行風與工業區位',
-    intro: ['礦脈被發現了！鋼鐵重化能讓財富倍增，但居民擔心空氣。', '吉歐拿出風向圖：「煙往下風處飄。工廠要放在住宅的下風側，再用公園擋一擋。」', '提示：切換上方「風向」圖層再蓋工廠。'],
-    outro: '煙囪依舊冒煙，風卻把它吹向無人的山丘。',
-    goals: [g('鋼鐵重化廠', () => sCnt('heavy'), 1, '先切「風向」圖層，把鋼鐵重化放在住宅的下風處，最好靠近礦或港口。'),
-      g('森林公園', () => sCnt('park'), 1, '公園蓋在工廠與住宅之間，可擋空汙。'),
-      g('上風空汙問題（需為 0）', () => sEv().upwindAirIssues || 0, 0, '若數字不是 0，把工廠遷到住宅的下風處。', true),
-      g('每季淨收（G）', sevN, 80)] },
-  { size: '8', seed: 'STORY5B', tpl: 'any', diff: 'standard', clim: 'temperate_oceanic', icon: '🏞️', name: '河流下游的代價', tag: '水汙染', learn: '河川上下游與水汙染',
-    intro: ['工業越來越多，河水卻開始變色。', '吉歐：「汙水順流而下，受害的是下游。淨水處理能攔下大部分汙染。」', '提示：切換「水流」圖層，找出河流方向。'],
-    outro: '河水重回清澈，下游的孩子在岸邊釣到了魚。',
-    goals: [g('工業設施（加工／輕工／重工／科技）', () => sCat('ind'), 2, '建築選單選「農產加工」或「成衣輕工」，靠近住宅勞力區。'),
-      g('淨水處理設施', () => sCnt('water_plant'), 1, '「淨水處理」放在工廠的下游側，可攔截水汙。'),
-      g('下游水汙問題（需為 0）', () => sEv().downstreamWaterIssues || 0, 0, '用「水流」圖層找下游，把農漁地遠離汙水，或增設淨水。', true),
-      g('上風空汙問題（需為 0）', () => sEv().upwindAirIssues || 0, 0, '住宅別放在工廠的下風處。', true),
-      g('每季淨收（G）', sevN, 100)] },
-  { size: '10', seed: 'STORY4', tpl: 'archipelago', diff: 'standard', clim: 'subtropical_humid', icon: '⚓', name: '跨海絲路', tag: '海運', learn: '港口節點與跨海運輸',
-    intro: ['領地擴大成 10×10，還有被海隔開的島嶼。', '吉歐：「兩座以上的港口就能連成航線，島與島之間的運費大降！」', '提示：港口只能蓋在「海岸地帶」。'],
-    outro: '帆影點點，航線在海圖上閃閃發亮。',
-    goals: [g('海運港口', () => sCnt('harbor'), 2, '「海運港口」只能蓋在海岸地帶；至少 2 座才能連線。'),
-      g('商業市集', () => sCnt('market'), 1, '市集放在港口與住宅之間，吸收貿易。'),
-      g('糧食自給率 %', () => sEv().foodRatio || 0, 90),
-      g('每季淨收（G）', sevN, 120)] },
-  { size: '10', seed: 'STORY7', tpl: 'any', diff: 'standard', clim: 'temperate_oceanic', icon: '🏛️', name: '學院與科技', tag: '技術集聚', learn: '人才與知識的集聚',
-    intro: ['商會想投資魔導科技，但需要大量人才。', '吉歐：「高科技產業依賴人才與研發，要蓋在學院旁邊（1 格內）。」', '提示：先蓋學院，再蓋科技園區。'],
-    outro: '學院的鐘聲與科技園區的光芒交相輝映。',
-    goals: [g('魔法學院', () => sCnt('academy'), 1, '先蓋「魔法學院」，一座就夠。'),
-      g('魔導科技園區', () => sCnt('tech'), 1, '「魔導科技」要緊鄰學院（1 格內），否則收益大減。'),
-      g('住宅總等級', () => sLv('house'), 8, '住宅單擊可疊到 Lv5，勞力大增。'),
-      g('居民幸福度', () => sEv().happiness || 0, 65),
-      g('每季淨收（G）', sevN, 160)] },
-  { size: '10', seed: 'STORY5', tpl: 'any', diff: 'standard', clim: 'mediterranean', icon: '☀️', name: '乾渴的年代', tag: '氣候適應', learn: '乾燥氣候與水資源',
-    intro: ['這一年雨季遲遲不來，10×10 的土地氣候嚴苛。', '吉歐翻開溫雨圖：「先看氣候，再決定種什麼。水庫能供水兩格。」', '這是一場關於『適應自然』的考驗。'],
-    outro: '雨終於落下。長老說：「不是我們戰勝了乾旱，而是學會與它共處。」',
-    goals: [g('灌溉水庫', () => sCnt('reservoir'), 1, '水庫放在農田旁，供應 2 格水。'),
-      g('農業設施', () => sCat('agri'), 6, '依氣候選作物：乾地種小麥、果園。'),
-      g('糧食自給率 %', () => sEv().foodRatio || 0, 100),
-      g('環境永續分數', () => sEv().ecoScore || 0, 65),
-      g('每季淨收（G）', sevN, 130)] },
-  { size: '12', seed: 'STORY9', tpl: 'any', diff: 'standard', clim: 'subtropical_humid', icon: '🧭', name: '大領地的挑戰', tag: '綜合預演', learn: '綜合運用區位與環境',
-    intro: ['領地擴大為 12×12，風、水、海、市集一起考驗你。', '吉歐：「把學過的概念串起來吧。這是最後一關前的預演。」', '提示：事件變多，記得保留預備金。'],
-    outro: '吉歐點點頭：「你已經準備好迎接最後一關了。」',
-    goals: [g('鋼鐵重化廠', () => sCnt('heavy'), 1, '放在住宅下風處、靠近礦或港口。'),
-      g('森林公園', () => sCnt('park'), 2, '蓋在工廠與住宅之間。'),
-      g('上風空汙＋下游水汙問題（需為 0）', () => (sEv().upwindAirIssues || 0) + (sEv().downstreamWaterIssues || 0), 0, '用風向、水流圖層調整工廠位置，並增設淨水。', true),
-      g('糧食自給率 %', () => sEv().foodRatio || 0, 100),
-      g('居民幸福度', () => sEv().happiness || 0, 70),
-      g('每季淨收（G）', sevN, 250)] },
-  { size: '12', seed: 'STORY6', tpl: 'any', diff: 'standard', clim: 'subtropical_humid', icon: '👑', name: '王國加冕', tag: '終局・特殊條件', learn: '綜合所有區位、環境、運輸概念',
-    intro: ['國王來信：「若你能在 12×12 的王畿之地打造經濟、民生、環境兼顧的模範之都，便冊封你為『大地理官』。」', '吉歐難得安靜：「大人，邱念、韋伯、風向、水流、海運、氣候……全都要用上了。」', '特殊條件：Lv5 住宅區、Lv3 魔導科技、Lv3 王都大市集。'],
-    outro: '加冕之日，萬民歡呼。每一條道路、每一片綠地，都是你親手規劃的。吉歐流著淚說：「恭喜你，大地理官。」',
-    goals: [g('住宅最高等級（Lv5）', () => sMaxLv('house'), 5, '單擊同一間住宅反覆升級到 Lv5。'),
-      g('魔導科技最高等級（Lv3）', () => sMaxLv('tech'), 3, '科技園區要緊鄰學院，再升級到 Lv3。'),
-      g('商業市集最高等級（Lv3）', () => sMaxLv('market'), 3, '單擊市集反覆升級到 Lv3。'),
-      g('森林公園', () => sCnt('park'), 3, '公園擋空汙、提升幸福。'),
-      g('上風空汙＋下游水汙問題（需為 0）', () => (sEv().upwindAirIssues || 0) + (sEv().downstreamWaterIssues || 0), 0, '用風向、水流圖層調整工廠位置，並增設淨水。', true),
-      g('糧食自給率 %', () => sEv().foodRatio || 0, 110),
-      g('環境永續分數', () => sEv().ecoScore || 0, 75),
-      g('居民幸福度', () => sEv().happiness || 0, 75),
-      g('綜合評分', () => sEv().totalScore || 0, 70),
-      g('每季淨收（G）', sevN, 400)] }
+  // 古埃及文明：尼羅河的恩賜（聚落、城邦、鼎盛）
+  { civ:'古埃及', act:'聚落', size:'6', seed:'EGY1', tpl:'any', diff:'standard', clim:'tropical_arid', icon:'🏺', name:'尼羅河畔的第一座村落', tag:'尼羅河・定期氾濫', learn:'尼羅河谷的灌溉農業與聚落形成',
+    intro:['你來到乾燥的東北非。遠離河谷的沙漠難以耕作，尼羅河卻帶來珍貴水源與肥沃淤泥。','村長說：「先在河谷附近建立農田、住宅與道路，讓村落能夠自給自足。」','歷史提示：古埃及農業高度依賴尼羅河水文，但各時期洪水並非每年都完全相同。'],
+    outro:'村落沿著尼羅河綠帶逐漸成形。人們開始記錄水位與收成，為更大規模的灌溉合作奠定基礎。',
+    goals:[g('農業設施',()=>sCat('agri'),2,'在可耕地建立農田或牧場。'),g('領民住宅',()=>sCnt('house'),2,'住宅提供勞動力。'),g('聯外大道',()=>sCnt('road'),1,'連接農田與聚落。'),g('糧食自給率 %',()=>sEv().foodRatio||0,90)] },
+  { civ:'古埃及', act:'城邦', size:'8', seed:'EGY2', tpl:'any', diff:'standard', clim:'tropical_arid', icon:'🌊', name:'洪水、渠道與糧倉', tag:'灌溉工程', learn:'河水調度、蓄水與農業剩餘',
+    intro:['尼羅河水位變化，讓部分農田受益，也可能使其他地區缺水。','你必須配置蓄水設施與農田，並讓聚落有能力儲存、調度水資源。','地理思考：河谷農業的關鍵不只是降雨量，更包括河川水量、地勢與灌溉工程。'],
+    outro:'渠道把河水引向田地，糧倉逐漸充實。穩定的農業剩餘，讓工匠、商人與管理者得以專業分工。',
+    goals:[g('灌溉水庫',()=>sCnt('reservoir'),1,'將蓄水設施配置在農田附近。'),g('農業設施',()=>sCat('agri'),4,'擴大灌溉農業。'),g('領民住宅',()=>sCnt('house'),3,'增加勞動力。'),g('糧食自給率 %',()=>sEv().foodRatio||0,100),g('每季淨收（G）',sevN,60)] },
+  { civ:'古埃及', act:'鼎盛', size:'10', seed:'EGY3', tpl:'any', diff:'standard', clim:'tropical_arid', icon:'🔺', name:'神廟、工匠與王權', tag:'文明鼎盛', learn:'農業剩餘、專業分工與國家組織',
+    intro:['尼羅河谷的村落已發展成繁榮城鎮。王室需要神廟、工匠與市場，也需要穩定的糧食供應。','規劃農業、商業與公共設施，讓城市在乾燥環境中持續發展。','歷史與遊戲的差異：本關以現有建築系統代表古代公共設施，並非宣稱古埃及已有現代工業。'],
+    outro:'神廟與市集成為城市核心。尼羅河帶來的農業剩餘，支撐起更複雜的政治與社會組織。',
+    goals:[g('商業市集',()=>sCnt('market'),1,'建立物資交換中心。'),g('農業設施',()=>sCat('agri'),5,'維持糧食供應。'),g('住宅總等級',()=>sLv('house'),5,'升級住宅增加勞力。'),g('居民幸福度',()=>sEv().happiness||0,60),g('每季淨收（G）',sevN,100)] },
+  // 美索不達米亞：兩河之間
+  { civ:'美索不達米亞', act:'聚落', size:'6', seed:'MES1', tpl:'any', diff:'standard', clim:'temperate_arid', icon:'🌾', name:'底格里斯與幼發拉底河', tag:'兩河流域・灌溉農業', learn:'乾燥環境中的河谷聚落',
+    intro:['你來到西亞兩河流域。降雨不足以支撐穩定農業，居民必須依靠河水與灌溉渠道。','先建立農田、住宅與道路，讓聚落在兩河之間站穩腳步。','注意：兩河流域洪水的季節與尼羅河不同，水量變化也較難預測。'],
+    outro:'渠道把河水引入農田，聚落開始累積糧食與人口。',
+    goals:[g('農業設施',()=>sCat('agri'),2,'配置適合旱作與灌溉的農業。'),g('領民住宅',()=>sCnt('house'),2,'建立基本居住區。'),g('聯外大道',()=>sCnt('road'),1,'連接聚落與農地。'),g('糧食自給率 %',()=>sEv().foodRatio||0,90)] },
+  { civ:'美索不達米亞', act:'城邦', size:'8', seed:'MES2', tpl:'any', diff:'standard', clim:'temperate_arid', icon:'🏛️', name:'城牆內的灌溉城邦', tag:'城邦・水利管理', learn:'灌溉合作與城市形成',
+    intro:['人口增加，灌溉渠道需要共同維護。城邦必須協調上、下游用水，並建設市場與公共空間。','擴大農業生產，同時建立市場與蓄水設施。','地理思考：上游取水可能影響下游農田，水資源管理涉及集體協調。'],
+    outro:'城牆、神廟與市集逐漸形成城邦核心。水利工程成為城市治理的重要工作。',
+    goals:[g('灌溉水庫',()=>sCnt('reservoir'),1,'建立蓄水與調水設施。'),g('商業市集',()=>sCnt('market'),1,'促進農產交換。'),g('農業設施',()=>sCat('agri'),4,'維持城邦糧食供應。'),g('糧食自給率 %',()=>sEv().foodRatio||0,100),g('每季淨收（G）',sevN,70)] },
+  { civ:'美索不達米亞', act:'鼎盛', size:'10', seed:'MES3', tpl:'any', diff:'standard', clim:'temperate_arid', icon:'🧱', name:'泥磚城市與土地鹽化', tag:'環境代價', learn:'灌溉、蒸發與土壤鹽分累積',
+    intro:['長期灌溉提高了農業產量，但在乾燥、蒸發旺盛的環境中，若排水不良，土壤鹽分可能逐漸累積。','你必須兼顧農業、城市收益與環境品質。','歷史補充：兩河流域部分地區曾面臨土壤鹽化問題，但程度與影響因地區、時期及作物而異。'],
+    outro:'城邦繁榮不只依靠擴張，也必須面對灌溉帶來的長期環境成本。',
+    goals:[g('農業設施',()=>sCat('agri'),5,'維持農業生產。'),g('商業市集',()=>sCnt('market'),1,'建立交易中心。'),g('森林公園',()=>sCnt('park'),1,'改善環境品質。'),g('環境永續分數',()=>sEv().ecoScore||0,60),g('每季淨收（G）',sevN,100)] },
+  // 古印度：印度河流域
+  { civ:'古印度', act:'聚落', size:'6', seed:'IND1', tpl:'any', diff:'standard', clim:'tropical_monsoon', icon:'🌧️', name:'印度河畔的聚落', tag:'印度河・季風水文', learn:'河川水源與季風降雨',
+    intro:['你來到印度河流域。河川提供灌溉水源，季風降雨也影響農業與聚落生活。','先建立農田、住宅與道路，並留意河川與降雨的季節差異。','地理思考：印度河流域的水源不只來自季風，也與上游高山融雪及冰河融水有關。'],
+    outro:'聚落依河而生，農田與居住區逐漸發展。',
+    goals:[g('農業設施',()=>sCat('agri'),2,'建立農業生產。'),g('領民住宅',()=>sCnt('house'),2,'提供居民居所。'),g('聯外大道',()=>sCnt('road'),1,'連結農田與聚落。'),g('糧食自給率 %',()=>sEv().foodRatio||0,90)] },
+  { civ:'古印度', act:'城邦', size:'8', seed:'IND2', tpl:'any', diff:'standard', clim:'tropical_monsoon', icon:'🛁', name:'排水良好的城市', tag:'城市規劃', learn:'街道、排水與公共衛生',
+    intro:['聚落人口快速增加，雨季積水與生活污水成為城市管理課題。','規劃市場、住宅與公共設施，並配置淨水設施，降低水污染風險。','歷史補充：哈拉帕文明部分城市具有規整街道、排水溝與公共設施，展現高度城市規劃能力。'],
+    outro:'街道與排水系統讓城市更有秩序，居民生活與商業活動更加穩定。',
+    goals:[g('商業市集',()=>sCnt('market'),1,'建立城市交換中心。'),g('淨水處理設施',()=>sCnt('water_plant'),1,'配置水質管理設施。'),g('住宅總等級',()=>sLv('house'),4,'增加居住與勞動人口。'),g('居民幸福度',()=>sEv().happiness||0,60),g('每季淨收（G）',sevN,70)] },
+  { civ:'古印度', act:'鼎盛', size:'10', seed:'IND3', tpl:'any', diff:'standard', clim:'tropical_monsoon', icon:'🧭', name:'河道變遷與文明韌性', tag:'河川環境變遷', learn:'河道變遷、洪水風險與聚落調適',
+    intro:['河道與洪水風險改變，城市必須調整農業與居住配置。','擴大經濟活動，但不要讓污染與洪水風險破壞城市發展。','歷史補充：印度河流域古代聚落變遷原因複雜，可能涉及河道、水文、氣候與社會經濟因素，不宜簡化成單一季風事件。'],
+    outro:'城市學會因應環境變化，文明的延續仰賴規劃、合作與調適。',
+    goals:[g('農業設施',()=>sCat('agri'),5,'維持糧食生產。'),g('商業市集',()=>sCnt('market'),1,'促進城市貿易。'),g('淨水處理設施',()=>sCnt('water_plant'),1,'維護水環境。'),g('下游水汙問題（需為 0）',()=>sEv().downstreamWaterIssues||0,0,'調整工業與淨水設施位置。',true),g('環境永續分數',()=>sEv().ecoScore||0,60),g('每季淨收（G）',sevN,120)] },
+  // 古中國：黃河流域
+  { civ:'古中國', act:'聚落', size:'6', seed:'CHN1', tpl:'any', diff:'standard', clim:'temperate_continental', icon:'🌱', name:'黃土高原與早期農耕', tag:'黃河・黃土農業', learn:'黃土、地形與早期聚落',
+    intro:['你來到黃河中下游。黃土疏鬆、易於耕作，但遇到強降雨也容易受到侵蝕。','建立農田與住宅，並以道路連結聚落。','地理思考：黃河含沙量高，與黃土高原的水土流失密切相關。'],
+    outro:'農田與村落逐漸形成，居民開始共同面對河川與土地管理的挑戰。',
+    goals:[g('農業設施',()=>sCat('agri'),2,'建立旱作農業。'),g('領民住宅',()=>sCnt('house'),2,'增加居民。'),g('聯外大道',()=>sCnt('road'),1,'連結聚落。'),g('糧食自給率 %',()=>sEv().foodRatio||0,90)] },
+  { civ:'古中國', act:'城邦', size:'8', seed:'CHN2', tpl:'any', diff:'standard', clim:'temperate_continental', icon:'🏞️', name:'治水與聚落擴張', tag:'水患治理', learn:'河川氾濫、堤防與聚落區位',
+    intro:['人口增加，河川氾濫可能威脅農田與住宅。你必須在河岸肥沃土地與洪水風險之間做出選擇。','擴大農業與市場，並建立蓄水及環境管理設施。','歷史補充：黃河歷史上多次改道與決口，原因涉及泥沙淤積、河道地勢及人為治理等因素。'],
+    outro:'聚落逐漸擴張，治水與土地管理成為維持社會穩定的重要工作。',
+    goals:[g('灌溉水庫',()=>sCnt('reservoir'),1,'建立蓄水調節設施。'),g('農業設施',()=>sCat('agri'),4,'維持糧食生產。'),g('商業市集',()=>sCnt('market'),1,'促進物資交換。'),g('糧食自給率 %',()=>sEv().foodRatio||0,100),g('每季淨收（G）',sevN,70)] },
+  { civ:'古中國', act:'鼎盛', size:'10', seed:'CHN3', tpl:'any', diff:'standard', clim:'temperate_continental', icon:'🐉', name:'王都、手工業與天下交通', tag:'文明鼎盛', learn:'農業基礎、手工業與城市網絡',
+    intro:['農業與聚落發展成熟，王都需要市場、工匠、道路與穩定的糧食供應。','讓農業、商業與公共設施彼此配合，打造能長期運作的城市。','歷史與遊戲的差異：本關以現有經濟建築抽象呈現古代手工業與城市功能，並非將現代產業直接套用到古代。'],
+    outro:'王都逐漸成形。從黃土農業到城市與手工業，聚落發展展現人群因應自然環境、組織資源的能力。',
+    goals:[g('農業設施',()=>sCat('agri'),5,'維持穩定糧源。'),g('商業市集',()=>sCnt('market'),1,'建立城市商業核心。'),g('住宅總等級',()=>sLv('house'),6,'增加勞動力。'),g('森林公園',()=>sCnt('park'),1,'兼顧環境品質。'),g('居民幸福度',()=>sEv().happiness||0,65),g('每季淨收（G）',sevN,120)] }
 ];
 
 const goalOk = g => g.le ? g.cur() <= g.tar : g.cur() >= g.tar;
@@ -3175,15 +3163,15 @@ function openStoryHub() {
     return `<button type="button" ${ok ? `onclick="startChapter(${i})"` : 'disabled'} class="w-full text-left p-3 rounded-2xl border-2 ${ok ? 'border-amber-300 bg-amber-50 hover:bg-amber-100 cursor-pointer' : 'border-slate-200 bg-slate-100 opacity-60'} flex items-center gap-3">
       <span class="text-3xl">${ok ? ch.icon : '🔒'}</span>
       <span class="flex-1 min-w-0">
-        <span class="block text-sm font-black text-slate-900">第 ${i + 1} 關・${ch.name}</span>
+        <span class="block text-sm font-black text-slate-900">${ch.civ}・${ch.act}｜第 ${i + 1} 幕・${ch.name}</span>
         <span class="block text-[11px] font-bold text-slate-600">${ch.size}×${ch.size}・${ch.tag}｜${ch.learn}</span>
       </span>
       <span class="text-sm font-black text-amber-600 whitespace-nowrap">${st != null ? starText(st) : ''}</span>
     </button>`;
   }).join('');
   storyModal(`
-    <div class="text-center"><div class="text-3xl">📖</div><h2 class="text-xl font-black text-slate-900">領主傳記：十道關卡</h2>
-    <p class="text-xs font-bold text-slate-500">從 6×6 的小村落，一路發展到 12×12 的王都（共 10 關）</p></div>
+    <div class="text-center"><div class="text-3xl">📖</div><h2 class="text-xl font-black text-slate-900">四大古文明：十二幕歷程</h2>
+    <p class="text-xs font-bold text-slate-500">四大文明各三幕：聚落建立、城邦發展、文明鼎盛（共 12 關）</p></div>
     <div class="space-y-2">${cards}</div>
     <label class="flex items-center gap-2 text-[11px] font-bold text-slate-600 cursor-pointer"><input type="checkbox" ${story.unlockAll ? 'checked' : ''} onchange="story.unlockAll=this.checked;openStoryHub()"> 🔓 教師模式：解鎖全部關卡</label>
     <button type="button" onclick="storyCloseModal()" class="w-full py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-xs font-black cursor-pointer">關閉</button>`);
@@ -3210,12 +3198,12 @@ function startChapter(i) {
   const goals = ch.goals.map(g => `<li>${g.t}：${g.le ? '≤' : '≥'} <b>${g.tar}</b></li>`).join('');
   storyModal(`
     <div class="text-center"><div class="text-4xl">${ch.icon}</div>
-    <div class="text-[11px] font-black text-amber-600">第 ${i + 1} / 10 關・${ch.size}×${ch.size}・限 ${state.maxSeasons} 季</div>
-    <h2 class="text-xl font-black text-slate-900">${ch.name}</h2></div>
+    <div class="text-[11px] font-black text-amber-600">${ch.civ}・${ch.act}｜第 ${i + 1} / ${STORY.length} 幕・${ch.size}×${ch.size}・限 ${state.maxSeasons} 季</div>
+    <h2 class="text-xl font-black text-slate-900">${ch.name}</h2><div class="text-[11px] font-bold text-indigo-700">${ch.civ}｜${ch.act}</div></div>
     <div class="space-y-2">${dlg}</div>
     <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950">
       <div class="font-black mb-1">🎯 過關條件（於季末結算時同時達成）</div><ul class="list-disc pl-4 space-y-0.5">${goals}</ul>
-      <div class="mt-1 text-[11px] opacity-80">📚 學習焦點：${ch.learn}${i ? `｜起始資金 +${40 * i}G` : ''}</div>
+      <div class="mt-1 text-[11px] opacity-80">📚 學習焦點：${ch.learn}${i ? `｜起始資金 +${40 * i}G` : ''}</div><div class="mt-2 border-t border-amber-200 pt-2 text-[11px] leading-relaxed"><b>史實與遊戲簡化：</b>文明背景依據主要河流與環境特徵設計；地圖、建築收益及季節事件為遊戲化抽象，不能視為精確歷史復原。</div>
     </div>
     <button type="button" onclick="storyCloseModal()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-sm font-black cursor-pointer">出發，開拓領地！</button>`);
 }
@@ -3227,7 +3215,7 @@ function storyUpdatePanel() {
   const ch = STORY[story.active];
   p.classList.remove('hidden');
   const done = ch.goals.filter(goalOk).length;
-  document.getElementById('story-panel-title').textContent = `${ch.icon} 第${story.active + 1}關・${ch.name}（${done}/${ch.goals.length}）`;
+  document.getElementById('story-panel-title').textContent = `${ch.icon} ${ch.civ}・${ch.act}｜${ch.name}（${done}/${ch.goals.length}）`;
   document.getElementById('story-panel-body').innerHTML =
     `<div class="text-[10px] font-black text-slate-500">第 ${state.season} / ${state.maxSeasons} 季</div>` +
     ch.goals.map(g => {
@@ -3243,7 +3231,7 @@ function storyWin(i) {
   const ch = STORY[i];
   const used = state.ended ? state.season : state.season - 1;
   const ratio = used / state.maxSeasons;
-  const th = i < 6 ? [0.85, 0.95] : [0.7, 0.9];
+  const th = [0.85, 0.95];
   const stars = ratio <= th[0] ? 3 : ratio <= th[1] ? 2 : 1;
   story.cleared[i] = Math.max(story.cleared[i] || 0, stars);
   storySave();
@@ -3254,9 +3242,9 @@ function storyWin(i) {
     <div class="text-center"><div class="text-5xl">${last ? '👑' : '🎉'}</div>
     <h2 class="text-xl font-black text-slate-900">${last ? '你成為了大地理官！' : `第 ${i + 1} 關過關！`}</h2>
     <div class="text-2xl font-black text-amber-500">${starText(stars)}</div>
-    <p class="text-[11px] font-bold text-slate-500">用了 ${used} / ${state.maxSeasons} 季（${i < 6 ? '85%' : '70%'} 季數內完成得 ★★★）</p></div>
+    <p class="text-[11px] font-bold text-slate-500">用了 ${used} / ${state.maxSeasons} 季（85% 季數內完成得 ★★★）</p></div>
     <p class="text-sm text-slate-700 leading-relaxed">${ch.outro}</p>
-    ${last ? `<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-950">全部關卡累積 ${allStars} / 30 ★。你已完整走過從小村落到王都的區位規劃旅程！</div>` : ''}
+    ${last ? `<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-950">全部關卡累積 ${allStars} / ${STORY.length * 3} ★。你已走過四大文明的聚落、城邦與鼎盛歷程！</div>` : ''}
     <div class="flex gap-2">
       <button type="button" onclick="openStoryHub()" class="flex-1 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-xs font-black cursor-pointer">關卡選單</button>
       ${last ? '' : `<button type="button" onclick="startChapter(${i + 1})" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-black cursor-pointer">下一關 ▶</button>`}
@@ -3415,7 +3403,19 @@ const EVENTS = [
     ch: () => [C('擴建防潮閘與排水系統', -120, '🧱 擴建堤防。'), C('「讓地於水」開闢洪氾區', -60, '🌿 讓地於水。'), C('放任不管', -240, '🌊 圩田受損。')] },
   { id: 'egypt_nile', icon: '🏺', title: '尼羅河水權與運河', w: 5, ok: c => c.cn === '埃及',
     d: '埃及人口集中於尼羅河谷與三角洲；上游水壩引發水權談判，運河航運收入也受國際局勢影響。', learn: '跨國河流的上下游水權，是重要的地緣議題。',
-    ch: () => [C('水權談判並推廣節水灌溉', -80, '🤝 水權談判。'), C('提高運河通行服務費', 120, '🚢 運河收入。')] }
+    ch: () => [C('水權談判並推廣節水灌溉', -80, '🤝 水權談判。'), C('提高運河通行服務費', 120, '🚢 運河收入。')] },
+  { id: 'story_nile_flood', icon: '🌊', title: '尼羅河洪水與沃土', w: 5, ok: () => story.active != null && story.active <= 2,
+    d: '尼羅河水位上升，河谷與低地農田獲得水分與淤泥，但部分設施也面臨淹水風險。', learn: '河川氾濫可帶來肥沃沉積物，也可能造成災害；水文具有年際差異。',
+    ch: () => [C('疏濬渠道並調度蓄水', -70, '🌾 渠道維護。'), C('趁水位上升擴大耕作', 90, '🌱 擴大耕作。')] },
+  { id: 'story_mes_salt', icon: '🧂', title: '灌溉農地鹽分累積', w: 5, ok: () => story.active != null && story.active >= 3 && story.active <= 5,
+    d: '乾燥環境下蒸發旺盛，若灌溉與排水管理不佳，土壤鹽分可能逐漸累積，影響作物生長。', learn: '灌溉需要搭配排水，否則可能造成土壤鹽化。',
+    ch: () => [C('改善排水並輪作休耕', -90, '🧂 改善排水。'), C('短期擴大灌溉面積', 80, '🌾 擴大灌溉。')] },
+  { id: 'story_ind_monsoon', icon: '🌧️', title: '季風遲到與雨季洪水', w: 5, ok: () => story.active != null && story.active >= 6 && story.active <= 8,
+    d: '季風降雨時序與強度出現變化，農田可能遭遇缺水或短時間強降雨。', learn: '季風降水具有季節集中與年際變動特徵，需兼顧蓄水與防洪。',
+    ch: () => [C('蓄水並整修排水渠道', -80, '🌧️ 水利整備。'), C('依賴當季降雨', -40, '🌱 等待雨季。')] },
+  { id: 'story_china_flood', icon: '🌊', title: '黃河暴漲與泥沙淤積', w: 5, ok: () => story.active != null && story.active >= 9 && story.active <= 11,
+    d: '強降雨增加地表逕流，黃土高原泥沙進入河道，可能造成河床淤積與洪水風險。', learn: '黃河高含沙量與流域水土流失、河道淤積及洪水治理密切相關。',
+    ch: () => [C('整治河岸並保護上游植被', -100, '🌳 水土保持。'), C('加高堤防應急', -50, '🧱 加固堤防。')] }
 ];
 
 function evCtx() {
