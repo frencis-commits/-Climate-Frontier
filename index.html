@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>異世界領主：地理開拓日誌｜100國輪廓×多尺寸×GIS規劃</title>
+  <title>異世界領主：地理開拓日誌｜100國輪廓×GIS規劃</title>
+  <!-- 載入 Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Inter 與繁體中文 Noto Sans TC 字型 -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
@@ -16,6 +18,40 @@
       color: var(--ink);
       min-height: 100vh;
     }
+
+    /* 主版面：緊湊左右欄以最大化中央地圖視野 */
+    .game-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.625rem;
+      align-items: start;
+    }
+    @media (min-width: 1024px) {
+      .game-layout {
+        grid-template-columns: 192px minmax(0, 1fr) 206px;
+      }
+    }
+    @media (min-width: 1280px) {
+      .game-layout {
+        grid-template-columns: 206px minmax(0, 1fr) 224px;
+      }
+    }
+
+    /* 中央地圖舞台：自適應螢幕寬高，桌機盡量放大同時維持全圖可視 */
+    .map-stage {
+      width: 100%;
+      max-width: min(100%, 760px);
+      margin-left: auto;
+      margin-right: auto;
+    }
+    @media (min-width: 1024px) {
+      .map-stage {
+        max-width: min(960px, calc(100vh - 155px));
+        min-width: 420px;
+      }
+    }
+
+    /* 棋盤格容器 */
     .land-grid {
       display: grid;
       gap: 4px;
@@ -29,6 +65,7 @@
     .land-grid.grid-ultra { gap: 2px; padding: 4px; }
     .land-grid-dragging { touch-action: none; user-select: none; }
 
+    /* 單一地格 */
     .tile-cell {
       aspect-ratio: 1 / 1;
       position: relative;
@@ -42,6 +79,12 @@
     .grid-ultra .tile-cell { border-radius: 0.25rem; }
     .tile-cell:hover { transform: translateY(-1px) scale(1.03); z-index: 15; box-shadow: 0 6px 14px rgba(15, 23, 42, 0.2); }
     .tile-selected { box-shadow: 0 0 0 2.5px #f59e0b, 0 6px 12px rgba(245, 158, 11, 0.35) !important; z-index: 16; }
+
+    /* 同格重疊升級（集約化建築）等級視覺內框 */
+    .tile-lv-2 { box-shadow: inset 0 0 0 2px #0284c7; }
+    .tile-lv-3 { box-shadow: inset 0 0 0 2px #7c3aed; }
+    .tile-lv-4 { box-shadow: inset 0 0 0 2.5px #d97706; }
+    .tile-lv-5 { box-shadow: inset 0 0 0 2.5px #e11d48; }
 
     /* 地形底色 */
     .terrain-plain      { background: linear-gradient(155deg, #c9e7a4, #a8d67d); border: 1px solid #82b458; }
@@ -70,86 +113,87 @@
     @keyframes modalIn { from { opacity: 0; transform: scale(0.94) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
     .modal-in { animation: modalIn 0.2s ease-out; }
 
-    .nice-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .nice-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
     .nice-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
     .nice-scroll::-webkit-scrollbar-track { background: transparent; }
   </style>
 </head>
-<body class="antialiased selection:bg-amber-200">
+<body class="antialiased selection:bg-amber-200 overflow-x-hidden">
 
   <!-- ==================== 頂部導覽與儀表板 ==================== -->
   <header class="sticky top-0 z-30 bg-white/92 backdrop-blur-md border-b border-amber-200/80 shadow-sm">
     <div class="max-w-[1800px] mx-auto px-2.5 sm:px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div id="header-icon" class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center text-xl shadow shrink-0">🌍</div>
+      <!-- 領地標題與標籤 -->
+      <div class="flex items-center gap-2 min-w-0">
+        <div id="header-icon" class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center text-lg shadow shrink-0">🌍</div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <h1 id="header-title" class="text-sm sm:text-base font-black text-slate-900 truncate">異世界領主：地理開拓日誌</h1>
-            <span id="header-size-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-800 border border-indigo-200">8×8</span>
-            <span id="header-climate-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200 truncate max-w-[200px]">勘察中</span>
+            <h1 id="header-title" class="text-sm font-black text-slate-900 truncate">異世界領主：地理開拓日誌</h1>
+            <span id="header-size-badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-800 border border-indigo-200">8×8</span>
+            <span id="header-climate-badge" class="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200 truncate max-w-[180px]">勘察中</span>
           </div>
-          <div class="flex items-center gap-2 text-[11px] font-bold text-slate-500">
+          <div class="flex items-center gap-2 text-[10px] font-bold text-slate-500">
             <span id="season-label" class="text-amber-700 font-black">第 1 年・春 (1/12)</span>
-            <span id="header-seed-badge" class="hidden sm:inline font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 cursor-pointer hover:bg-slate-200" onclick="copyCurrentSeed()" title="點擊複製種子碼"></span>
+            <span id="header-seed-badge" class="hidden sm:inline font-mono text-[10px] px-1.5 rounded bg-slate-100 text-slate-600 cursor-pointer hover:bg-slate-200" onclick="copyCurrentSeed()" title="點擊複製種子碼"></span>
           </div>
         </div>
       </div>
 
       <!-- 資源儀表板 -->
-      <div class="flex flex-wrap items-center gap-1.5 text-xs font-black">
-        <div class="px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-900" title="領地金庫（括號為下季預估淨收支）">
+      <div class="flex flex-wrap items-center gap-1 text-[11px] font-black">
+        <div class="px-2 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-900" title="領地金庫（括號為下季預估淨收支）">
           💰 <span id="stat-gold">650</span> <span id="stat-net" class="text-[10px] text-emerald-700">(+0)</span>
         </div>
-        <div class="px-2.5 py-1 rounded-xl bg-sky-50 border border-sky-200 text-sky-900" title="勞動力需求 / 住宅供給">
-          👥 <span id="stat-labor">0/4</span>
+        <div class="px-2 py-1 rounded-xl bg-sky-50 border border-sky-200 text-sky-900" title="勞動力需求 / 住宅供給（住宅每層供給5）">
+          👥 <span id="stat-labor">0/5</span>
         </div>
-        <div class="px-2.5 py-1 rounded-xl bg-lime-50 border border-lime-200 text-lime-900" title="糧食自給率">
+        <div class="px-2 py-1 rounded-xl bg-lime-50 border border-lime-200 text-lime-900" title="糧食自給率">
           🌾 <span id="stat-food">100%</span>
         </div>
-        <div class="px-2.5 py-1 rounded-xl bg-rose-50 border border-rose-200 text-rose-900" title="居民幸福度">
+        <div class="px-2 py-1 rounded-xl bg-rose-50 border border-rose-200 text-rose-900" title="居民幸福度">
           😊 <span id="stat-happy">80</span>
         </div>
-        <div class="px-2.5 py-1 rounded-xl bg-teal-50 border border-teal-200 text-teal-900" title="環境永續度（越高越環保）">
+        <div class="px-2 py-1 rounded-xl bg-teal-50 border border-teal-200 text-teal-900" title="環境永續度（越高越環保）">
           🌿 <span id="stat-eco">100</span>
         </div>
       </div>
 
       <!-- 系統操作按鈕 -->
-      <div class="flex items-center gap-1.5">
-        <button onclick="toggleSound()" id="sound-btn" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black cursor-pointer" title="切換音效">🔊</button>
-        <button onclick="openHelpModal()" class="px-2.5 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 text-xs font-black cursor-pointer">📘 說明</button>
-        <button onclick="openScenarioModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow cursor-pointer">🌍 切換領地</button>
+      <div class="flex items-center gap-1">
+        <button onclick="toggleSound()" id="sound-btn" class="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black cursor-pointer" title="切換音效">🔊</button>
+        <button onclick="openHelpModal()" class="px-2 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 text-[11px] font-black cursor-pointer">📘 說明</button>
+        <button onclick="openScenarioModal()" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black shadow cursor-pointer">🌍 切換領地</button>
       </div>
     </div>
   </header>
 
   <!-- ==================== 主遊戲版面 ==================== -->
-  <main class="max-w-[1800px] mx-auto px-2 sm:px-3 py-2.5 grid grid-cols-1 lg:grid-cols-[192px_minmax(0,1fr)_206px] xl:grid-cols-[204px_minmax(0,1fr)_220px] gap-2.5 items-start">
+  <main class="max-w-[1800px] mx-auto px-2 sm:px-3 py-2 game-layout">
 
-    <!-- 左側欄：建築與工具面板（緊湊寬度） -->
+    <!-- 左側窄欄：建築與工具面板 -->
     <aside class="bg-white/92 backdrop-blur-sm rounded-2xl shadow-md border border-slate-200 p-2 space-y-2 lg:sticky lg:top-14">
-      <div class="flex items-center justify-between">
-        <h2 class="text-[11px] font-black text-slate-800">🏗️ 工具</h2>
-        <button id="tool-inspect-btn" onclick="selectTool('inspect')" class="px-2 py-0.5 rounded-lg border text-[10px] font-black cursor-pointer">🔍 勘察</button>
+      <div class="flex items-center justify-between gap-1 px-0.5">
+        <h2 class="text-[11px] font-black text-slate-800 truncate">🏗️ 規劃工具</h2>
+        <button id="tool-inspect-btn" onclick="selectTool('inspect')" class="px-2 py-1 rounded-lg border text-[10px] font-black cursor-pointer shrink-0">🔍 勘察</button>
       </div>
 
-      <!-- 建築分類頁籤 -->
+      <!-- 建築分類頁籤（上下圖文，節省左右寬度） -->
       <div class="grid grid-cols-4 gap-0.5 bg-slate-100 p-0.5 rounded-xl text-[10px] font-black">
-        <button onclick="switchCat('agri')" id="cat-agri" class="flex flex-col items-center justify-center py-1 px-0.5 rounded-lg leading-tight cursor-pointer"><span>🌾</span><span>農漁</span></button>
-        <button onclick="switchCat('ind')" id="cat-ind" class="flex flex-col items-center justify-center py-1 px-0.5 rounded-lg leading-tight cursor-pointer"><span>🏭</span><span>工業</span></button>
-        <button onclick="switchCat('urb')" id="cat-urb" class="flex flex-col items-center justify-center py-1 px-0.5 rounded-lg leading-tight cursor-pointer"><span>🏘️</span><span>都市</span></button>
-        <button onclick="switchCat('eco')" id="cat-eco" class="flex flex-col items-center justify-center py-1 px-0.5 rounded-lg leading-tight cursor-pointer"><span>🌿</span><span>環保</span></button>
+        <button onclick="switchCat('agri')" id="cat-agri" class="py-1 rounded-lg cursor-pointer flex flex-col items-center leading-tight gap-0.5"><span>🌾</span><span>農漁</span></button>
+        <button onclick="switchCat('ind')" id="cat-ind" class="py-1 rounded-lg cursor-pointer flex flex-col items-center leading-tight gap-0.5"><span>🏭</span><span>工業</span></button>
+        <button onclick="switchCat('urb')" id="cat-urb" class="py-1 rounded-lg cursor-pointer flex flex-col items-center leading-tight gap-0.5"><span>🏘️</span><span>都市</span></button>
+        <button onclick="switchCat('eco')" id="cat-eco" class="py-1 rounded-lg cursor-pointer flex flex-col items-center leading-tight gap-0.5"><span>🌿</span><span>環保</span></button>
       </div>
 
       <!-- 建築卡片清單 -->
-      <div id="build-palette" class="grid grid-cols-2 lg:grid-cols-1 gap-1 max-h-[430px] overflow-y-auto nice-scroll pr-0.5"></div>
+      <div id="build-palette" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-1 max-h-[430px] overflow-y-auto nice-scroll pr-0.5"></div>
 
-      <div class="text-[9px] font-bold text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-1.5 py-1 text-center leading-tight">
-        🖱️／👆 選好建築或拆除後，可<b>按住拖曳連蓋／連拆</b>
+      <div class="text-[9.5px] font-bold text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-1.5 py-1 text-center leading-snug">
+        拖曳空地可<b>連蓋</b><br/>單擊同建築可<b>疊加升級</b>
       </div>
 
       <button id="tool-demolish-btn" onclick="selectTool('demolish')" class="w-full py-1.5 px-2 rounded-xl border-2 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer transition">
-        🪓 拆除 (退50%)
+        🪓 降級/拆除 (退50%)
       </button>
 
       <!-- 下一季推進按鈕 -->
@@ -158,25 +202,25 @@
       </button>
     </aside>
 
-    <!-- 中央核心區：GIS 圖層切換 + 溫雨圖 + 動態 N×N 地圖（大幅放大） -->
-    <section class="space-y-2">
+    <!-- 中央核心區：GIS 圖層切換 + 溫雨圖 + 放大版 N×N 地圖 -->
+    <section class="space-y-2 min-w-0">
       <!-- GIS 圖層列 + 溫雨圖開關 -->
       <div class="bg-white/92 backdrop-blur-sm rounded-2xl shadow-sm border border-slate-200 p-1.5 flex flex-wrap items-center justify-between gap-1.5">
         <div class="flex flex-wrap gap-1 text-[11px] font-black" id="layer-btns">
-          <button onclick="setLayer('default')" data-layer="default" class="px-2.5 py-1.5 rounded-xl cursor-pointer">1.地形</button>
-          <button onclick="setLayer('climate')" data-layer="climate" class="px-2.5 py-1.5 rounded-xl cursor-pointer">2.微氣候/雨影</button>
-          <button onclick="setLayer('flow')" data-layer="flow" class="px-2.5 py-1.5 rounded-xl cursor-pointer">3.風向/水流</button>
-          <button onclick="setLayer('transport')" data-layer="transport" class="px-2.5 py-1.5 rounded-xl cursor-pointer">4.交通/海運</button>
-          <button onclick="setLayer('pollution')" data-layer="pollution" class="px-2.5 py-1.5 rounded-xl cursor-pointer">5.汙染熱圖</button>
+          <button onclick="setLayer('default')" data-layer="default" class="px-2.5 py-1 rounded-xl cursor-pointer">1.地形</button>
+          <button onclick="setLayer('climate')" data-layer="climate" class="px-2.5 py-1 rounded-xl cursor-pointer">2.微氣候/雨影</button>
+          <button onclick="setLayer('flow')" data-layer="flow" class="px-2.5 py-1 rounded-xl cursor-pointer">3.風向/水流</button>
+          <button onclick="setLayer('transport')" data-layer="transport" class="px-2.5 py-1 rounded-xl cursor-pointer">4.交通/海運</button>
+          <button onclick="setLayer('pollution')" data-layer="pollution" class="px-2.5 py-1 rounded-xl cursor-pointer">5.汙染熱圖</button>
         </div>
-        <button id="climograph-toggle-btn" onclick="toggleClimograph()" class="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-black cursor-pointer">
+        <button id="climograph-toggle-btn" onclick="toggleClimograph()" class="px-2.5 py-1 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-black cursor-pointer">
           🌡️ 溫雨圖
         </button>
       </div>
 
       <!-- 動態 SVG 溫雨圖（可收摺，盲測模式自動展開） -->
       <div id="climograph-card" class="hidden bg-white/95 rounded-2xl shadow-sm border border-amber-200 p-2.5">
-        <div class="flex items-center justify-between mb-1.5">
+        <div class="flex items-center justify-between mb-1">
           <span class="text-xs font-black text-slate-800">📊 領地月均溫與降水量氣候圖（溫雨圖）</span>
           <span id="climograph-meta" class="text-[10px] font-bold text-slate-500"></span>
         </div>
@@ -185,53 +229,53 @@
 
       <!-- 地圖容器 -->
       <div class="bg-white/95 rounded-2xl shadow-md border border-slate-200 p-2 sm:p-2.5">
-        <div class="flex items-center justify-between flex-wrap gap-1 text-[10px] font-bold text-slate-500 px-1 mb-1.5">
+        <div class="flex items-center justify-between flex-wrap gap-1 text-[10px] font-bold text-slate-500 px-1 mb-1">
           <span id="compass-indicator" class="text-slate-700">🧭 北 ↑</span>
           <span id="active-tool-badge" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">目前工具：🔍 勘察模式</span>
         </div>
 
-        <div class="relative w-full max-w-[960px] mx-auto">
+        <div class="relative map-stage">
           <div id="map-grid" class="land-grid w-full"></div>
           <svg id="shipping-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10"></svg>
         </div>
 
-        <div id="map-legend" class="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] font-bold text-slate-600"></div>
+        <div id="map-legend" class="mt-2 pt-1.5 border-t border-slate-100 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[10px] font-bold text-slate-600"></div>
       </div>
     </section>
 
-    <!-- 右側欄：單格勘察預覽 + 精靈吉歐 AI 診斷 + 歷史趨勢（緊湊寬度） -->
+    <!-- 右側窄欄：單格勘察預覽 + 精靈吉歐 AI 診斷 + 歷史趨勢 -->
     <aside class="space-y-2 lg:sticky lg:top-14">
-      <!-- 單格勘察 / 建造試算卡片 -->
+      <!-- 單格勘察 / 建造與升級試算卡片 -->
       <div class="bg-white/92 rounded-2xl shadow-md border border-slate-200 p-2.5">
-        <h3 class="text-xs font-black text-slate-800 mb-1.5 flex items-center justify-between">
-          <span>📍 地格勘察</span>
-          <span id="inspector-coord" class="text-[10px] font-mono text-slate-400">滑過地圖檢視</span>
+        <h3 class="text-[11px] font-black text-slate-800 mb-1 flex items-center justify-between gap-1">
+          <span class="truncate">📍 勘察與試算</span>
+          <span id="inspector-coord" class="text-[9.5px] font-mono text-slate-400 shrink-0">滑過檢視</span>
         </h3>
-        <div id="inspector-body" class="text-xs text-slate-600 space-y-1.5">
-          <p class="text-[11px] text-slate-400 font-bold py-2 text-center">移動游標或點擊任意地格查看微氣候、區位加成與試算結果。</p>
+        <div id="inspector-body" class="text-[11px] text-slate-600 space-y-1">
+          <p class="text-[10.5px] text-slate-400 font-bold py-2 text-center leading-snug">移動游標或點擊任意地格查看微氣候、等級效益與升級試算。</p>
         </div>
       </div>
 
       <!-- AI 測繪精靈・吉歐診斷室 -->
       <div class="bg-gradient-to-b from-emerald-50/90 to-white rounded-2xl shadow-md border border-emerald-200 p-2.5">
-        <div class="flex items-center gap-2 mb-1.5">
-          <span class="w-7 h-7 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-sm shadow shrink-0">🧚</span>
-          <div>
-            <h3 class="text-xs font-black text-emerald-950">測繪精靈・吉歐</h3>
-            <p id="geo-subtitle" class="text-[9.5px] font-bold text-emerald-700">即時空間與永續分析</p>
+        <div class="flex items-center gap-1.5 mb-1.5">
+          <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-sm shadow shrink-0">🧚</span>
+          <div class="min-w-0">
+            <h3 class="text-[11px] font-black text-emerald-950 truncate">精靈吉歐・診斷</h3>
+            <p id="geo-subtitle" class="text-[9.5px] font-bold text-emerald-700 truncate">即時空間與永續分析</p>
           </div>
         </div>
-        <div id="geo-tips" class="space-y-1.5 max-h-48 overflow-y-auto nice-scroll pr-0.5 text-[10.5px]"></div>
+        <div id="geo-tips" class="space-y-1 max-h-44 overflow-y-auto nice-scroll pr-0.5 text-[10.5px]"></div>
       </div>
 
       <!-- 季度趨勢圖 + 領地日誌 -->
-      <div class="bg-white/92 rounded-2xl shadow-md border border-slate-200 p-2.5 space-y-2">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-black text-slate-800">📈 收益與永續</h3>
-          <span id="score-preview" class="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800">預估總分 0</span>
+      <div class="bg-white/92 rounded-2xl shadow-md border border-slate-200 p-2.5 space-y-1.5">
+        <div class="flex items-center justify-between gap-1">
+          <h3 class="text-[11px] font-black text-slate-800 truncate">📈 收益走勢</h3>
+          <span id="score-preview" class="text-[9.5px] font-black px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 shrink-0">總分 0</span>
         </div>
-        <div id="trend-bars" class="h-12 flex items-end gap-1 bg-slate-50 rounded-xl p-1.5 border border-slate-100"></div>
-        <div id="event-log" class="space-y-1 max-h-36 overflow-y-auto nice-scroll text-[10.5px]"></div>
+        <div id="trend-bars" class="h-12 flex items-end gap-0.5 bg-slate-50 rounded-xl p-1 border border-slate-100"></div>
+        <div id="event-log" class="space-y-1 max-h-32 overflow-y-auto nice-scroll text-[10px]"></div>
       </div>
     </aside>
   </main>
@@ -247,7 +291,7 @@
       <div class="flex items-start justify-between gap-2 mb-3">
         <div>
           <div class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black border border-emerald-300 mb-1">
-            🌍 全球 100 國真實輪廓 × 5×5～12×12 多尺寸 × 跨海海運連線
+            🌍 全球 100 國真實輪廓 × 6×6～12×12 多尺寸 × 跨海海運連線
           </div>
           <h2 class="text-xl sm:text-2xl font-black text-slate-900">選擇您的受封領地</h2>
         </div>
@@ -270,8 +314,8 @@
               <option value="10" selected>10×10 進階輪廓（15季・推薦）</option>
               <option value="12">12×12 大型都會（18季・高精細）</option>
               <option value="8">8×8 標準開拓（12季・均衡）</option>
-              <option value="5">5×5 極速破冰（8季・迷你島）</option>
-              <option value="random">🎲 隨機尺寸（5/8/10/12）</option>
+              <option value="6">6×6 極速破冰（9季・迷你島）</option>
+              <option value="random">🎲 隨機尺寸（6/8/10/12）</option>
             </select>
           </div>
           <div class="lg:col-span-3">
@@ -329,7 +373,7 @@
           <span class="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl shadow shrink-0">🎲</span>
           <div>
             <h3 class="font-black text-base text-indigo-950">純隨機不規則異世界領地</h3>
-            <p class="text-xs font-bold text-indigo-700">依所選尺寸（5×5～12×12）套用不規則輪廓、雙支流、雨影微氣候與海港／邊境商站。</p>
+            <p class="text-xs font-bold text-indigo-700">依所選尺寸（6×6～12×12）套用不規則輪廓、主河川、雨影微氣候與海港／邊境商站，並自動擴增可開發陸地占比。</p>
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
@@ -409,23 +453,30 @@
           <li><b>🌊 蔚藍海域</b>：包圍島國與半島（如台灣、日本、義大利）；海域可直接設置「<b>🐟 海洋箱網</b>」，鄰海的<b>海岸地帶</b>可建「⚓ 海運港口」或「🐟 沿海魚塭」。</li>
           <li><b>〰️ 主河川</b>：提供農業灌溉與工業冷卻水，也可直接設置「<b>🐟 河川箱網</b>」（但務必避開重工下游廢水！）。</li>
           <li><b>🚧 他國領土（斜線國界）</b>：代表陸路國界（如瑞士、蒙古、德國內陸側）；貼近國界自動生成「🐫 邊境商站」，享陸路出口與物流加成。</li>
-          <li><b>📐 地圖尺寸</b>：5×5 適合極速破冰（8季），10×10／12×12 最能呈現精細國家輪廓、雨影區與多支流流域（15～18季）。</li>
+          <li><b>📐 地圖尺寸</b>：6×6 適合極速破冰（9季），10×10／12×12 最能呈現精細國家輪廓、雨影區與多支流流域（15～18季）。</li>
+        </ul>
+      </div>
+      <div class="p-3 rounded-2xl bg-purple-50 border border-purple-200 space-y-1">
+        <h4 class="font-black text-purple-900">2. 同格重疊升級（集約化建築）</h4>
+        <ul class="list-disc pl-5 space-y-0.5">
+          <li><b>原地加蓋</b>：選定相同建築後<b>單擊</b>已有建築的格子即可升級（拖曳滑過只會在空地連蓋，避免誤耗金幣）。</li>
+          <li><b>疊加上限</b>：<b>領民住宅</b>最高 <b>Lv5</b>（每層供 <b>5 勞力</b>：5→10→15→20→25，並從 🏡 進化為 🏙️）；農漁、工業、市集、公園與淨水最高 <b>Lv3</b>（淨水攔截率 75% → 88% → 95%）；道路、港口、學院、水庫為 <b>Lv1</b>。</li>
+          <li><b>成本與制衡</b>：每升 1 層造價遞增 <b>+30%</b>（Lv2 1.3×、Lv3 1.6×…），產出、維護與<b>汙染都會隨層數同步倍增</b>；使用拆除工具一次只會<b>降 1 級</b>並退回當層造價 50%。</li>
         </ul>
       </div>
       <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 space-y-1">
-        <h4 class="font-black text-amber-900">2. 微氣候、雨影效應與農漁適配</h4>
+        <h4 class="font-black text-amber-900">3. 微氣候、雨影效應與農漁適配</h4>
         <ul class="list-disc pl-5 space-y-0.5">
           <li>切換 <b>[2.微氣候/雨影]</b> 與 <b>[🌡️ 溫雨圖]</b>：高山迎風側多雨、背風側形成乾燥「雨影區」，高海拔溫度較低。</li>
-          <li><b>🌾 水稻</b>愛高溫（≥24°C）多雨與溫暖水源；<b>🌿 小麥</b>耐寒耐旱喜平原；<b>🐄 酪農</b>愛溫涼濕潤且怕遠離市集；<b>🍇 園藝果園</b>愛陽光丘陵與夏乾冬雨。</li>
-          <li><b>🐟 魚塭箱網</b>：建在<b>海域／河川</b>為「箱網養殖」（近岸或近海港產值佳，冷暖水域各有適養魚種），建在<b>海岸／臨河平原</b>為「魚塭養殖」（無水源平地超抽地下水會觸發地層下陷懲罰），且極怕上游或沿岸重工廢水！</li>
+          <li><b>🌾 水稻</b>愛高溫（≥25°C）多雨與溫暖水源；<b>🌿 小麥</b>耐寒耐旱喜平原；<b>🐄 酪農</b>愛溫涼濕潤且怕遠離市集；<b>🍇 園藝果園</b>愛陽光丘陵與夏乾冬雨。</li>
+          <li><b>🐟 魚塭箱網</b>：建在<b>海域／河川</b>為「箱網養殖」，建在<b>海岸／臨河平原</b>為「魚塭養殖」（無水源平地超抽地下水會觸發地層下陷懲罰），且極怕上游或沿岸重工廢水！</li>
         </ul>
       </div>
       <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200 space-y-1">
-        <h4 class="font-black text-sky-900">3. 群島跨海海運、拖曳操作與環境衝擊</h4>
+        <h4 class="font-black text-sky-900">4. 群島跨海海運與環境衝擊</h4>
         <ul class="list-disc pl-5 space-y-0.5">
           <li><b>⚓ 跨海海運連線</b>：領地內有 <b>≥2 座海港</b>（天然良港或自建海運港口），即自動繪製虛線航線並跨海互通市場、礦砂、農產與 +15% 出口紅利！</li>
-          <li><b>🖱️ 按住拖曳連蓋／連拆</b>：選定道路、農田、公園或拆除工具後，按住滑鼠或手指滑過地圖即可連續操作。</li>
-          <li><b>💨 空／水汙擴散</b>：重化工設在住宅上風處或農田上游將重創收益與幸福度；森林公園擋空汙，淨水廠攔截 75% 下游水汙。</li>
+          <li><b>💨 空／水汙擴散</b>：重化工設在住宅上風處或農田上游將重創收益與幸福度；森林公園擋空汙，淨水廠攔截下游水汙。</li>
         </ul>
       </div>
       <p class="text-[11px] text-slate-400 text-center">快捷鍵：數字鍵 <kbd class="px-1 rounded bg-slate-100">1</kbd>～<kbd class="px-1 rounded bg-slate-100">5</kbd> 切換 GIS 圖層</p>
@@ -451,11 +502,12 @@
       } catch (_) {}
     }
     const sfx = {
-      click: () => playTone(460, 0.05, 'sine', 0.05),
-      build: () => { playTone(520, 0.07, 'triangle', 0.08, 0); playTone(740, 0.09, 'triangle', 0.08, 0.05); },
+      click:    () => playTone(460, 0.05, 'sine', 0.05),
+      build:    () => { playTone(520, 0.07, 'triangle', 0.08, 0); playTone(740, 0.09, 'triangle', 0.08, 0.05); },
+      upgrade:  () => { playTone(587, 0.06, 'triangle', 0.08, 0); playTone(740, 0.06, 'triangle', 0.08, 0.05); playTone(988, 0.11, 'triangle', 0.09, 0.10); },
       demolish: () => { playTone(300, 0.08, 'sawtooth', 0.05, 0); playTone(210, 0.1, 'sawtooth', 0.05, 0.05); },
-      warn: () => { playTone(250, 0.12, 'sawtooth', 0.06, 0); playTone(210, 0.14, 'sawtooth', 0.06, 0.1); },
-      season: () => { playTone(523, 0.1, 'triangle', 0.09, 0); playTone(659, 0.1, 'triangle', 0.09, 0.09); playTone(784, 0.18, 'triangle', 0.09, 0.18); }
+      warn:     () => { playTone(250, 0.12, 'sawtooth', 0.06, 0); playTone(210, 0.14, 'sawtooth', 0.06, 0.1); },
+      season:   () => { playTone(523, 0.1, 'triangle', 0.09, 0); playTone(659, 0.1, 'triangle', 0.09, 0.09); playTone(784, 0.18, 'triangle', 0.09, 0.18); }
     };
     function toggleSound() {
       soundOn = !soundOn;
@@ -465,6 +517,7 @@
     const cheb = (r1, c1, r2, c2) => Math.max(Math.abs(r1 - r2), Math.abs(c1 - c2));
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
+    // 複製文字至剪貼簿（使用 execCommand 以相容 iFrame 環境）
     function copyText(text) {
       if (!text) return;
       try {
@@ -508,10 +561,10 @@
     }
 
     const WIND_DIRS = [
-      { key:'W',  label:'西風 (→東)',     dr:0,  dc:1,  arrow:'→' },
-      { key:'E',  label:'東風 (←西)',     dr:0,  dc:-1, arrow:'←' },
-      { key:'N',  label:'北風 (↓南)',     dr:1,  dc:0,  arrow:'↓' },
-      { key:'S',  label:'南風 (↑北)',     dr:-1, dc:0,  arrow:'↑' },
+      { key:'W',  label:'西風 (→東)',       dr:0,  dc:1,  arrow:'→' },
+      { key:'E',  label:'東風 (←西)',       dr:0,  dc:-1, arrow:'←' },
+      { key:'N',  label:'北風 (↓南)',       dr:1,  dc:0,  arrow:'↓' },
+      { key:'S',  label:'南風 (↑北)',       dr:-1, dc:0,  arrow:'↑' },
       { key:'SW', label:'西南季風 (↗東北)', dr:-1, dc:1,  arrow:'↗' },
       { key:'NE', label:'東北季風 (↙西南)', dr:1,  dc:-1, arrow:'↙' },
       { key:'NW', label:'西北季風 (↘東南)', dr:1,  dc:1,  arrow:'↘' },
@@ -534,32 +587,62 @@
       G: { key:'foreign',    name:'他國領土', icon:'🚧', buildable:false }
     };
 
+    // 建築定義表：含 maxLevel（同格重疊升級上限），住宅改為每層供給 5 勞力、耗糧 17
     const BUILDINGS = {
-      // 農業（含水產養殖）
-      rice:       { id:'rice',       cat:'agri', name:'水稻田',   icon:'🌾', cost:60,  upkeep:4,  labor:2, water:3, baseRev:52,  food:28, poll:0,  tag:'喜高溫多雨與暖水' },
-      wheat:      { id:'wheat',      cat:'agri', name:'小麥田',   icon:'🌿', cost:55,  upkeep:3,  labor:1, water:1, baseRev:44,  food:22, poll:0,  tag:'耐寒耐旱・宜平原' },
-      dairy:      { id:'dairy',      cat:'agri', name:'酪農牧場', icon:'🐄', cost:80,  upkeep:6,  labor:2, water:2, baseRev:64,  food:18, poll:1,  tag:'喜溫涼濕潤・近市集' },
-      orchard:    { id:'orchard',    cat:'agri', name:'園藝果園', icon:'🍇', cost:85,  upkeep:6,  labor:2, water:1, baseRev:70,  food:15, poll:0,  tag:'喜丘陵與夏乾日照' },
-      aquaculture:{ id:'aquaculture',cat:'agri', name:'魚塭箱網', icon:'🐟', cost:75,  upkeep:5,  labor:2, water:0, baseRev:60,  food:25, poll:1,  allowedTerrains:['sea','river','coast','plain'], tag:'海域河川箱網・海岸臨河魚塭' },
-      // 工業
-      food_mill:  { id:'food_mill',  cat:'ind',  name:'農產加工', icon:'🍞', cost:110, upkeep:10, labor:2, water:1, baseRev:82,  food:8,  poll:2,  tag:'原料指向・近農漁/海運' },
-      textile:    { id:'textile',    cat:'ind',  name:'成衣輕工', icon:'🧵', cost:105, upkeep:10, labor:3, water:1, baseRev:88,  food:0,  poll:2,  tag:'勞力指向・近住宅區' },
-      heavy:      { id:'heavy',      cat:'ind',  name:'鋼鐵重化', icon:'🏭', cost:175, upkeep:18, labor:3, water:3, baseRev:148, food:0,  poll:10, tag:'高產高汙・近礦/港/商站' },
-      tech:       { id:'tech',       cat:'ind',  name:'魔導科技', icon:'💎', cost:210, upkeep:22, labor:2, water:2, baseRev:165, food:0,  poll:2,  tag:'技術指向・必鄰學院' },
-      // 都市
-      house:      { id:'house',      cat:'urb',  name:'領民住宅', icon:'🏘️', cost:70,  upkeep:5,  labor:-4,water:1, baseRev:22,  food:-14,poll:1,  tag:'供4勞力・怕空汙' },
-      market:     { id:'market',     cat:'urb',  name:'商業市集', icon:'🏪', cost:125, upkeep:10, labor:2, water:1, baseRev:48,  food:0,  poll:1,  tag:'邱念核心・周邊溢價' },
-      harbor:     { id:'harbor',     cat:'urb',  name:'海運港口', icon:'⚓', cost:85,  upkeep:7,  labor:1, water:0, baseRev:28,  food:0,  poll:2,  onlyTerrain:'coast', tag:'限海岸・≥2港跨海互通' },
-      road:       { id:'road',       cat:'urb',  name:'聯外大道', icon:'🛤️', cost:12,  upkeep:1,  labor:0, water:0, baseRev:0,   food:0,  poll:0,  tag:'降運費・連通產銷' },
-      academy:    { id:'academy',    cat:'urb',  name:'魔法學院', icon:'🏛️', cost:155, upkeep:14, labor:1, water:1, baseRev:18,  food:0,  poll:0,  tag:'技術核心・全境農+5%' },
-      // 環保
-      park:       { id:'park',       cat:'eco',  name:'森林公園', icon:'🌳', cost:45,  upkeep:3,  labor:0, water:0, baseRev:0,   food:0,  poll:-6, tag:'降空汙・周邊幸福+8' },
-      water_plant:{ id:'water_plant',cat:'eco',  name:'淨水處理', icon:'💧', cost:115, upkeep:10, labor:1, water:0, baseRev:0,   food:0,  poll:-5, tag:'鄰河/海岸攔截75%水汙' },
-      reservoir:  { id:'reservoir',  cat:'eco',  name:'灌溉水庫', icon:'🌊', cost:95,  upkeep:8,  labor:1, water:0, baseRev:0,   food:0,  poll:-2, tag:'2格供水・調節冷泉水溫' }
+      // 農業（含水產養殖）— 最高 Lv3
+      rice:        { id:'rice',        cat:'agri', name:'水稻田',   icon:'🌾', cost:60,  upkeep:4,  labor:2, water:3, baseRev:52,  food:28,  poll:0,  maxLevel:3, tag:'喜高溫多雨・暖水' },
+      wheat:       { id:'wheat',       cat:'agri', name:'小麥田',   icon:'🌿', cost:55,  upkeep:3,  labor:1, water:1, baseRev:44,  food:22,  poll:0,  maxLevel:3, tag:'耐寒耐旱・宜平原' },
+      dairy:       { id:'dairy',       cat:'agri', name:'酪農牧場', icon:'🐄', cost:80,  upkeep:6,  labor:2, water:2, baseRev:64,  food:18,  poll:1,  maxLevel:3, tag:'涼濕・近市集' },
+      orchard:     { id:'orchard',     cat:'agri', name:'園藝果園', icon:'🍇', cost:85,  upkeep:6,  labor:2, water:1, baseRev:70,  food:15,  poll:0,  maxLevel:3, tag:'丘陵・夏乾日照' },
+      aquaculture: { id:'aquaculture', cat:'agri', name:'魚塭箱網', icon:'🐟', cost:75,  upkeep:5,  labor:2, water:0, baseRev:60,  food:25,  poll:1,  maxLevel:3, allowedTerrains:['sea','river','coast','plain'], tag:'海域河川箱網/魚塭' },
+      // 工業 — 最高 Lv3
+      food_mill:   { id:'food_mill',   cat:'ind',  name:'農產加工', icon:'🍞', cost:110, upkeep:10, labor:2, water:1, baseRev:82,  food:8,   poll:2,  maxLevel:3, tag:'近農漁/海運原料' },
+      textile:     { id:'textile',     cat:'ind',  name:'成衣輕工', icon:'🧵', cost:105, upkeep:10, labor:3, water:1, baseRev:88,  food:0,   poll:2,  maxLevel:3, tag:'近住宅勞力區' },
+      heavy:       { id:'heavy',       cat:'ind',  name:'鋼鐵重化', icon:'🏭', cost:175, upkeep:18, labor:3, water:3, baseRev:148, food:0,   poll:10, maxLevel:3, tag:'高產高汙・近礦港' },
+      tech:        { id:'tech',        cat:'ind',  name:'魔導科技', icon:'💎', cost:210, upkeep:22, labor:2, water:2, baseRev:165, food:0,   poll:2,  maxLevel:3, tag:'必鄰學院' },
+      // 都市 — 住宅最高 Lv5（5→10→15→20→25勞力）、市集 Lv3、機能設施 Lv1
+      house:       { id:'house',       cat:'urb',  name:'領民住宅', icon:'🏡', cost:70,  upkeep:5,  labor:-5,water:1, baseRev:22,  food:-17, poll:1,  maxLevel:5, tag:'供5勞力/層・怕空汙' },
+      market:      { id:'market',      cat:'urb',  name:'商業市集', icon:'🏪', cost:125, upkeep:10, labor:2, water:1, baseRev:48,  food:0,   poll:1,  maxLevel:3, tag:'邱念核心・溢價' },
+      harbor:      { id:'harbor',      cat:'urb',  name:'海運港口', icon:'⚓', cost:85,  upkeep:7,  labor:1, water:0, baseRev:28,  food:0,   poll:2,  maxLevel:1, onlyTerrain:'coast', tag:'限海岸・≥2港跨海' },
+      road:        { id:'road',        cat:'urb',  name:'聯外大道', icon:'🛤️', cost:12,  upkeep:1,  labor:0, water:0, baseRev:0,   food:0,   poll:0,  maxLevel:1, tag:'降運費・連通產銷' },
+      academy:     { id:'academy',     cat:'urb',  name:'魔法學院', icon:'🏛️', cost:155, upkeep:14, labor:1, water:1, baseRev:18,  food:0,   poll:0,  maxLevel:1, tag:'技術核心・農+5%' },
+      // 環保 — 公園與淨水最高 Lv3、水庫 Lv1
+      park:        { id:'park',        cat:'eco',  name:'森林公園', icon:'🌳', cost:45,  upkeep:3,  labor:0, water:0, baseRev:0,   food:0,   poll:-6, maxLevel:3, tag:'擋空汙・幸+10' },
+      water_plant: { id:'water_plant', cat:'eco',  name:'淨水處理', icon:'💧', cost:115, upkeep:10, labor:1, water:0, baseRev:0,   food:0,   poll:-5, maxLevel:3, tag:'攔水汙75/88/95%' },
+      reservoir:   { id:'reservoir',   cat:'eco',  name:'灌溉水庫', icon:'🌊', cost:95,  upkeep:8,  labor:1, water:0, baseRev:0,   food:0,   poll:-2, maxLevel:1, tag:'2格供水・調水溫' }
     };
     const BUILDING_LIST = Object.values(BUILDINGS);
 
-    // 判斷建築是否可蓋於指定地格（支援魚塭箱網直接建於海域／河川）
+    // 計算第 targetLv 層的造價（每升 1 層遞增 +30%：Lv1 1.0x / Lv2 1.3x / Lv3 1.6x / Lv4 1.9x / Lv5 2.2x）
+    function getUpgradeCost(b, targetLv) {
+      if (!b || targetLv <= 1) return b ? b.cost : 0;
+      return Math.round(b.cost * (1 + (targetLv - 1) * 0.3));
+    }
+    // 拆除（降 1 級）退費：退回目前最高層造價的 50%
+    function getDemolishRefund(b, curLv) {
+      if (!b || curLv <= 0) return 0;
+      return Math.floor(getUpgradeCost(b, curLv) * 0.5);
+    }
+    // 依等級回傳淨水廠下游汙染殘留比例（Lv1: 0.25 / Lv2: 0.12 / Lv3: 0.05）
+    function getWaterPlantPassRatio(lv) {
+      if (lv >= 3) return 0.05;
+      if (lv === 2) return 0.12;
+      return 0.25;
+    }
+    // 依等級取得建築顯示圖示（住宅會隨層數進化成大樓）
+    function getBuildingIcon(bId, lv = 1) {
+      const b = BUILDINGS[bId];
+      if (!b) return '';
+      if (bId === 'house') {
+        if (lv >= 4) return '🏙️';
+        if (lv === 3) return '🏢';
+        if (lv === 2) return '🏘️';
+        return '🏡';
+      }
+      return b.icon;
+    }
+
+    // 判斷建築是否可蓋於指定地格
     function canBuildOnTerrain(b, t) {
       if (!b || !t) return false;
       if (b.allowedTerrains) return b.allowedTerrains.includes(t.terrain);
@@ -568,7 +651,7 @@
       return true;
     }
 
-    // 依所在地形回傳魚塭箱網的細分顯示名稱
+    // 依所在地形回傳魚塭箱網細分名稱
     function getBuildingDisplayName(bId, terrain) {
       const b = BUILDINGS[bId];
       if (!b) return '';
@@ -585,15 +668,15 @@
        2. 四大經典劇本與自選氣候預設庫
        ========================================================================= */
     const CLIMATE_PRESETS = {
-      tropical_rainforest:   { climate:'熱帶雨林氣候', rainType:'全年有雨', summerTemp:30, winterTemp:26, annualRain:2300, waterTemp:25, windKey:'E'  },
-      tropical_monsoon:      { climate:'熱帶季風氣候', rainType:'夏雨冬乾', summerTemp:31, winterTemp:21, annualRain:1850, waterTemp:24, windKey:'SW' },
-      tropical_arid:         { climate:'熱帶沙漠氣候', rainType:'終年少雨', summerTemp:35, winterTemp:18, annualRain:160,  waterTemp:21, windKey:'NE' },
+      tropical_rainforest:   { climate:'熱帶雨林氣候',   rainType:'全年有雨', summerTemp:30, winterTemp:26, annualRain:2300, waterTemp:25, windKey:'E'  },
+      tropical_monsoon:      { climate:'熱帶季風氣候',   rainType:'夏雨冬乾', summerTemp:31, winterTemp:21, annualRain:1850, waterTemp:24, windKey:'SW' },
+      tropical_arid:         { climate:'熱帶沙漠氣候',   rainType:'終年少雨', summerTemp:35, winterTemp:18, annualRain:160,  waterTemp:21, windKey:'NE' },
       subtropical_humid:     { climate:'副熱帶季風氣候', rainType:'夏雨冬乾', summerTemp:29, winterTemp:13, annualRain:1450, waterTemp:20, windKey:'SE' },
-      mediterranean:         { climate:'地中海型氣候', rainType:'夏乾冬雨', summerTemp:27, winterTemp:10, annualRain:580,  waterTemp:17, windKey:'W'  },
+      mediterranean:         { climate:'地中海型氣候',   rainType:'夏乾冬雨', summerTemp:27, winterTemp:10, annualRain:580,  waterTemp:17, windKey:'W'  },
       temperate_oceanic:     { climate:'溫帶海洋性氣候', rainType:'全年有雨', summerTemp:18, winterTemp:5,  annualRain:920,  waterTemp:13, windKey:'W'  },
       temperate_continental: { climate:'溫帶大陸性氣候', rainType:'夏雨冬乾', summerTemp:23, winterTemp:-4, annualRain:620,  waterTemp:12, windKey:'NW' },
-      temperate_arid:        { climate:'溫帶乾燥氣候', rainType:'終年少雨', summerTemp:26, winterTemp:-3, annualRain:240,  waterTemp:11, windKey:'W'  },
-      highland_subpolar:     { climate:'高地寒涼氣候', rainType:'全年有雨', summerTemp:15, winterTemp:-5, annualRain:820,  waterTemp:9,  windKey:'W'  }
+      temperate_arid:        { climate:'溫帶乾燥氣候',   rainType:'終年少雨', summerTemp:26, winterTemp:-3, annualRain:240,  waterTemp:11, windKey:'W'  },
+      highland_subpolar:     { climate:'高地寒涼氣候',   rainType:'全年有雨', summerTemp:15, winterTemp:-5, annualRain:820,  waterTemp:9,  windKey:'W'  }
     };
 
     const CLASSIC_SCENARIOS = {
@@ -1074,7 +1157,7 @@
     ];
 
     /* =========================================================================
-       4. 遊戲全域狀態與多尺寸輪廓生成器
+       4. 遊戲全域狀態與多尺寸輪廓生成器（含縮減海/山/外國領地演算法與 6×6 最小尺寸）
        ========================================================================= */
     const state = {
       scenario: null,
@@ -1103,7 +1186,7 @@
     let modalTab = 'world';
     let selectedRegionFilter = '全部';
 
-    function sizeToSeasons(N) { return N <= 5 ? 8 : N <= 8 ? 12 : N <= 10 ? 15 : 18; }
+    function sizeToSeasons(N) { return N <= 6 ? 9 : N <= 8 ? 12 : N <= 10 ? 15 : 18; }
 
     function computeMicroclimate(grid, sc) {
       const N = grid.length;
@@ -1122,7 +1205,7 @@
 
         // 迎風抬升多雨 / 背風雨影乾燥
         let windward = false, leeward = false;
-        const reach = N <= 5 ? 1 : N <= 8 ? 2 : 3;
+        const reach = N <= 6 ? 1 : N <= 8 ? 2 : 3;
         for (const [mr, mc] of mountains) {
           for (let step = 1; step <= reach; step++) {
             if (r === mr - w.dr * step && c === mc - w.dc * step) windward = true;
@@ -1138,7 +1221,7 @@
       }
     }
 
-    // 4 方向連通陸地分群（用來偵測群島島嶼並架設跨海雙港）
+    // 4 方向連通陸地分群（用於偵測群島島嶼並架設跨海雙港）
     function findLandComponents(chars, N) {
       const vis = Array.from({ length: N }, () => Array(N).fill(false));
       const comps = [];
@@ -1162,23 +1245,114 @@
       return comps;
     }
 
-    // 產生不規則輪廓 N×N 地圖（支援世界 100 國、隨機尺寸、隨機／自選氣候）
+    // 針對 N>=8 適度剝離外圍過厚的他國領土 G 與海洋 S，保留國界輪廓與群島海峽通道
+    function expandPlayableLand(chars, N, shapeKind, rng) {
+      const origComps = findLandComponents(chars, N);
+      if (!origComps.length) return;
+      const isOrigArch = origComps.length >= 2 && origComps[1].length >= 3;
+
+      // 建立原始陸地分量 ID 地圖，防止擴地時誤把雙島黏合成一塊
+      const compMap = Array.from({ length: N }, () => Array(N).fill(-1));
+      origComps.forEach((comp, idx) => comp.forEach(([r, c]) => { compMap[r][c] = idx; }));
+
+      const countCode = code => {
+        let n = 0;
+        for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (chars[r][c] === code) n++;
+        return n;
+      };
+
+      // 1) 縮減外國領土 G（優先剝離內側貼近本國陸地的 G）
+      const initG = countCode('G');
+      if (initG > 0) {
+        const minKeepG = shapeKind === 'inland' ? Math.max(6, N) : Math.max(3, Math.floor(N * 0.45));
+        let peelBudgetG = Math.max(0, Math.min(Math.round(initG * 0.48), initG - minKeepG));
+        for (let pass = 0; pass < 2 && peelBudgetG > 0; pass++) {
+          const cands = [];
+          for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+            if (chars[r][c] !== 'G') continue;
+            let adjLand = 0;
+            for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+              const nr = r + dr, nc = c + dc;
+              if (nr >= 0 && nr < N && nc >= 0 && nc < N && chars[nr][nc] !== 'S' && chars[nr][nc] !== 'G') adjLand++;
+            }
+            if (adjLand > 0) {
+              const isEdge = r === 0 || r === N - 1 || c === 0 || c === N - 1;
+              cands.push({ r, c, adjLand, isEdge, rnd: rng.next() });
+            }
+          }
+          // 優先退讓非最外邊、且被本國陸地多面鄰接的 G
+          cands.sort((a, b) => (a.isEdge - b.isEdge) || (b.adjLand - a.adjLand) || (a.rnd - b.rnd));
+          for (const cd of cands) {
+            if (peelBudgetG <= 0) break;
+            chars[cd.r][cd.c] = 'P';
+            compMap[cd.r][cd.c] = 0;
+            peelBudgetG--;
+          }
+        }
+      }
+
+      // 2) 縮減海洋 S（群島模式會檢查 3×3 鄰域確保絕不跨島黏合，保留跨海航道）
+      const initS = countCode('S');
+      if (initS > 0) {
+        const minKeepS = isOrigArch ? Math.max(12, Math.round(N * N * 0.22)) : Math.max(8, Math.round(N * N * 0.16));
+        let peelBudgetS = Math.max(0, Math.min(Math.round(initS * 0.42), initS - minKeepS));
+        for (let pass = 0; pass < 2 && peelBudgetS > 0; pass++) {
+          const cands = [];
+          for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+            if (chars[r][c] !== 'S') continue;
+            let adjLand = 0;
+            for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+              const nr = r + dr, nc = c + dc;
+              if (nr >= 0 && nr < N && nc >= 0 && nc < N && chars[nr][nc] !== 'S' && chars[nr][nc] !== 'G') adjLand++;
+            }
+            if (adjLand > 0) {
+              const isEdge = r === 0 || r === N - 1 || c === 0 || c === N - 1;
+              cands.push({ r, c, adjLand, isEdge, rnd: rng.next() });
+            }
+          }
+          // 優先填補內凹處與非最外框海域
+          cands.sort((a, b) => (b.adjLand - a.adjLand) || (a.isEdge - b.isEdge) || (a.rnd - b.rnd));
+          for (const cd of cands) {
+            if (peelBudgetS <= 0) break;
+            if (isOrigArch) {
+              // 檢查 8 鄰域是否同時觸及兩座不同島嶼，避免海峽封閉
+              const touchIds = new Set();
+              for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+                const id = compMap[cd.r + dr]?.[cd.c + dc];
+                if (id !== undefined && id >= 0) touchIds.add(id);
+              }
+              if (touchIds.size !== 1) continue;
+              const onlyId = [...touchIds][0];
+              chars[cd.r][cd.c] = 'P';
+              compMap[cd.r][cd.c] = onlyId;
+            } else {
+              chars[cd.r][cd.c] = 'P';
+              compMap[cd.r][cd.c] = 0;
+            }
+            peelBudgetS--;
+          }
+        }
+      }
+    }
+
+    // 產生不規則輪廓 N×N 地圖（最小 6×6，支援世界 100 國、隨機尺寸、隨機／自選氣候）
     function buildProceduralMap(options = {}) {
       const {
         seedCode, sizeOpt = '10', difficulty = 'standard', country = null,
         climateMode = 'native', customClimateKey = 'temperate_oceanic', forcedTemplate = 'any'
       } = options;
 
-      // 解析尺寸與種子碼
+      // 解析尺寸與種子碼（兼容舊的 5- 前綴並自動升規為 6-）
       let cleanSeed = (seedCode || '').trim().toUpperCase();
       let N = parseInt(sizeOpt, 10);
-      const seedSizeMatch = cleanSeed.match(/^(5|8|10|12)-(.+)$/);
+      const seedSizeMatch = cleanSeed.match(/^(5|6|8|10|12)-(.+)$/);
       if (sizeOpt === 'random') {
         const tmpRng = createRng(cleanSeed || randomSeedCore());
-        N = tmpRng.pick([5, 8, 10, 12]);
+        N = tmpRng.pick([6, 8, 10, 12]);
       } else if (isNaN(N)) {
-        N = seedSizeMatch ? parseInt(seedSizeMatch[1], 10) : 10;
+        N = seedSizeMatch ? Math.max(6, parseInt(seedSizeMatch[1], 10)) : 10;
       }
+      N = Math.max(6, N);
       const seedCore = seedSizeMatch ? seedSizeMatch[2] : (cleanSeed || randomSeedCore());
       const finalSeed = `${N}-${seedCore}`;
 
@@ -1237,27 +1411,39 @@
             : (rainType === '全年有雨' && summerTemp <= 21 ? '溫帶海洋性氣候' : rainType === '終年少雨' ? '溫帶乾燥氣候' : rainType === '夏乾冬雨' ? '溫涼地中海型氣候' : '溫帶大陸性氣候');
         }
 
-        // Step 2: 依尺寸 N 縮放 12×12 國家輪廓遮罩（5×5 自動簡化為高可玩性迷你島／內陸）
+        // Step 2: 依尺寸 N 縮放 12×12 國家輪廓遮罩（6×6 自動簡化為低障礙迷你島／雙島／內陸）
         const chars = Array.from({ length: N }, () => Array(N).fill('P'));
         const prefMounts = [];
         let hasSea = false, hasForeign = false;
 
-        if (N === 5) {
+        if (N === 6) {
           const isLandlock = shapeObj.kind === 'inland';
           if (isLandlock) {
-            chars[0][0] = 'G'; chars[0][1] = 'G'; chars[4][4] = 'G';
+            // 僅角落少量鄰國領土（4/36），留出 32 格內陸發展空間
+            chars[0][0] = 'G'; chars[0][1] = 'G';
+            chars[5][4] = 'G'; chars[5][5] = 'G';
             hasForeign = true;
-            prefMounts.push([1, 2]);
-          } else {
-            if (shapeObj.kind === 'archipelago') {
-              chars[0][2] = 'S'; chars[1][2] = 'S'; chars[1][3] = 'S'; chars[1][4] = 'S';
-            } else if (shapeObj.kind === 'narrow') {
-              chars[0][0] = 'S'; chars[4][4] = 'S';
-            } else {
-              chars[0][4] = 'S'; chars[4][0] = 'S';
-            }
+            prefMounts.push([1, 2], [2, 1]);
+          } else if (shapeObj.kind === 'archipelago') {
+            // 雙島對峙：僅 7 格海峽切分（主島 15 格 + 副島 14 格），確保跨海雙港連線
+            [[0,3],[1,3],[2,2],[2,3],[3,2],[4,2],[5,2]].forEach(([rr, cc]) => { chars[rr][cc] = 'S'; });
             hasSea = true;
-            prefMounts.push([2, 1]);
+            prefMounts.push([3, 4], [4, 4]);
+          } else if (shapeObj.kind === 'narrow') {
+            // 狹長海島／廊道：少量海域（5/36）勾勒輪廓
+            [[0,0],[1,0],[0,5],[4,5],[5,5]].forEach(([rr, cc]) => { chars[rr][cc] = 'S'; });
+            hasSea = true;
+            prefMounts.push([2, 2], [3, 3]);
+          } else if (shapeObj.kind === 'continental') {
+            // 大陸沿海：少數國界與海域（各 2 格），兼顧海港與邊境商站
+            chars[0][0] = 'G'; chars[0][1] = 'G'; hasForeign = true;
+            chars[5][4] = 'S'; chars[5][5] = 'S'; hasSea = true;
+            prefMounts.push([1, 3], [2, 2]);
+          } else {
+            // 半島／獨立島：僅四隅少量海域（5/36）
+            [[0,0],[0,5],[4,5],[5,0],[5,5]].forEach(([rr, cc]) => { chars[rr][cc] = 'S'; });
+            hasSea = true;
+            prefMounts.push([2, 2], [1, 3]);
           }
         } else {
           for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
@@ -1269,100 +1455,15 @@
             else if (ch === '^') { chars[r][c] = 'P'; prefMounts.push([r, c]); }
             else chars[r][c] = 'P';
           }
+          // 縮減海洋與外國領土占地面積，增加中央可開發平原
+          expandPlayableLand(chars, N, shapeObj.kind, rng);
+        }
 
-          // 自動縮海與縮減外國領地演算法（保留輪廓特徵與群島海峽跨海航道）
-          const origComps = findLandComponents(chars, N);
-          const origIsArch = origComps.length >= 2 && origComps[1].length >= 3 && hasSea;
-          const totalCells = N * N;
-          const isPureRandom = !country;
-          const maxSeaRatio = isPureRandom ? (origIsArch ? 0.28 : 0.22) : (origIsArch ? 0.34 : 0.30);
-          const maxForeignRatio = isPureRandom ? 0.12 : 0.16;
-          const maxSea = hasSea ? Math.max(Math.max(4, Math.floor(N * 0.5)), Math.round(totalCells * maxSeaRatio)) : 0;
-          const maxForeign = hasForeign ? Math.max(Math.max(2, Math.floor(N * 0.3)), Math.round(totalCells * maxForeignRatio)) : 0;
-
-          const countCode = code => {
-            let cnt = 0;
-            for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (chars[r][c] === code) cnt++;
-            return cnt;
-          };
-          const buildCompIdGrid = () => {
-            const ids = Array.from({ length: N }, () => Array(N).fill(0));
-            let cid = 0;
-            for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-              if (ids[r][c] || chars[r][c] === 'S' || chars[r][c] === 'G') continue;
-              cid++;
-              const q = [[r, c]];
-              ids[r][c] = cid;
-              while (q.length) {
-                const [cr, cc] = q.shift();
-                for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
-                  const nr = cr + dr, nc = cc + dc;
-                  if (nr >= 0 && nr < N && nc >= 0 && nc < N && !ids[nr][nc] && chars[nr][nc] !== 'S' && chars[nr][nc] !== 'G') {
-                    ids[nr][nc] = cid; q.push([nr, nc]);
-                  }
-                }
-              }
-            }
-            return ids;
-          };
-
-          // 縮減外國領地 G（優先剝離內側國界，保留外緣國界）
-          let gCount = countCode('G'), gGuard = 0;
-          while (hasForeign && gCount > maxForeign && gGuard++ < totalCells) {
-            const cands = [];
-            for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-              if (chars[r][c] !== 'G') continue;
-              let landAdj = 0;
-              for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
-                const v = chars[r+dr]?.[c+dc];
-                if (v && v !== 'S' && v !== 'G') landAdj++;
-              }
-              if (landAdj === 0) continue;
-              const distEdge = Math.min(r, c, N - 1 - r, N - 1 - c);
-              cands.push({ r, c, score: landAdj * 10 + distEdge * 4 + rng.next() * 2 });
-            }
-            if (!cands.length) break;
-            cands.sort((a, b) => b.score - a.score);
-            const batch = Math.min(gCount - maxForeign, Math.max(1, Math.ceil(cands.length * 0.4)));
-            for (let i = 0; i < batch; i++) {
-              chars[cands[i].r][cands[i].c] = 'P';
-              gCount--;
-            }
-          }
-
-          // 縮減海洋 S（若為群島，禁止填平會連通兩座島嶼的海峽格）
-          let sCount = countCode('S'), sGuard = 0;
-          while (hasSea && sCount > maxSea && sGuard++ < totalCells) {
-            const compIds = origIsArch ? buildCompIdGrid() : null;
-            const cands = [];
-            for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-              if (chars[r][c] !== 'S') continue;
-              let landAdj = 0;
-              for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
-                const v = chars[r+dr]?.[c+dc];
-                if (v && v !== 'S' && v !== 'G') landAdj++;
-              }
-              if (landAdj === 0) continue;
-              if (origIsArch) {
-                const adjCompSet = new Set();
-                for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-                  if (dr === 0 && dc === 0) continue;
-                  const id = compIds[r+dr]?.[c+dc];
-                  if (id > 0) adjCompSet.add(id);
-                }
-                if (adjCompSet.size >= 2) continue;
-              }
-              const distEdge = Math.min(r, c, N - 1 - r, N - 1 - c);
-              cands.push({ r, c, score: landAdj * 10 + distEdge * 3 + rng.next() * 2 });
-            }
-            if (!cands.length) break;
-            cands.sort((a, b) => b.score - a.score);
-            const batch = origIsArch ? 1 : Math.min(sCount - maxSea, Math.max(1, Math.ceil(cands.length * 0.35)));
-            for (let i = 0; i < batch; i++) {
-              chars[cands[i].r][cands[i].c] = 'P';
-              sCount--;
-            }
-          }
+        // 重新校正 hasSea 與 hasForeign
+        hasSea = false; hasForeign = false;
+        for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+          if (chars[r][c] === 'S') hasSea = true;
+          if (chars[r][c] === 'G') hasForeign = true;
         }
 
         // 將緊鄰海洋 S 的陸地標為海岸 C
@@ -1375,12 +1476,12 @@
         if (!comps.length) continue;
         const mainLand = comps[0];
         const totalLand = comps.reduce((s, cp) => s + cp.length, 0);
-        const minLand = N === 5 ? 14 : N === 8 ? 22 : N === 10 ? 32 : 44;
+        const minLand = N === 6 ? 20 : N === 8 ? 22 : N === 10 ? 32 : 44;
         if (totalLand < minLand) continue;
 
-        // 配置高山 M（大幅縮減山脈占比，保留更多可建平原）
+        // 配置高山 M（減少山脈占比，保留雨影微氣候效果）
         const mountainCoords = [];
-        const targetM = N === 5 ? 1 : clamp(Math.round(totalLand * 0.045), 1, N <= 8 ? 2 : N <= 10 ? 3 : 4);
+        const targetM = N === 6 ? 1 : clamp(Math.round(totalLand * 0.05), 1, N === 12 ? 5 : N === 10 ? 4 : 2);
         const mPool = (prefMounts.length ? [...prefMounts] : mainLand.filter(([r,c]) => chars[r][c] === 'P')).sort(() => rng.next() - 0.5);
         for (const [mr, mc] of mPool) {
           if (mountainCoords.length >= targetM) break;
@@ -1389,7 +1490,7 @@
             mountainCoords.push([mr, mc]);
           }
         }
-        // 山旁生成丘陵 H
+        // 山旁少量丘陵 H（機率降低為 0.35）
         mountainCoords.forEach(([mr, mc]) => {
           [[-1,0],[1,0],[0,-1],[0,1]].forEach(([dr, dc]) => {
             const nr = mr + dr, nc = mc + dc;
@@ -1397,7 +1498,7 @@
           });
         });
 
-        // Step 3: 放置天然良港 O（若為群島，於兩大島相對岸邊各設 1 座良港開啟跨海海運！）與邊境商站 B
+        // Step 3: 放置天然良港 O（若為群島，於兩大島相對岸邊各設 1 座開啟跨海海運）與邊境商站 B
         const ports = [], borders = [];
         const isArchipelago = comps.length >= 2 && comps[1].length >= 3 && hasSea;
         const isInland = !hasSea;
@@ -1479,7 +1580,7 @@
             }
           }
           if (path && path.length >= 2) {
-            const maxLen = N === 5 ? 3 : N === 8 ? 6 : N === 10 ? 8 : 10;
+            const maxLen = N === 6 ? 4 : N === 8 ? 6 : N === 10 ? 8 : 10;
             const trimmed = path.slice(0, Math.min(path.length, maxLen + 1));
             trimmed.forEach(([rr, cc]) => {
               if (chars[rr][cc] !== 'O' && chars[rr][cc] !== 'B') chars[rr][cc] = 'R';
@@ -1488,8 +1589,8 @@
           }
         }
 
-        // Step 5: 放置鐵礦脈 X（群島會優先在副島放 1 座，促進跨海礦砂海運！）
-        const targetMines = N === 5 ? 1 : N <= 8 ? 2 : 3;
+        // Step 5: 放置鐵礦脈 X（群島會優先在副島放 1 座，促進跨海礦砂海運）
+        const targetMines = N <= 8 ? 2 : 3;
         let placedMines = 0;
         if (isArchipelago && comps[1]) {
           const secCands = comps[1].filter(([r,c]) => chars[r][c] === 'P' || chars[r][c] === 'C');
@@ -1505,14 +1606,14 @@
           chars[xr][xc] = 'X'; placedMines++;
         }
 
-        if (effectiveMode === 'random' && mountainCoords.length >= 3) {
+        if (effectiveMode === 'random' && mountainCoords.length >= 2) {
           waterTemp = Math.max(7, waterTemp - (difficulty === 'harsh' ? 4 : 2));
         }
 
         // Step 6: 微氣候與植被（沙地 D / 天然森林 F）
         const makeGrid = () => chars.map((row, r) => row.map((code, c) => ({
           r, c, code, terrain: TERRAIN_META[code].key, terrainName: TERRAIN_META[code].name,
-          buildable: TERRAIN_META[code].buildable, flowOrder: null, building: null,
+          buildable: TERRAIN_META[code].buildable, flowOrder: null, building: null, level: 0,
           localTemp: summerTemp, localRain: annualRain, rainShadow: 'none'
         })));
         const tmpGrid = makeGrid();
@@ -1526,7 +1627,7 @@
 
         let buildableCount = 0;
         for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (TERRAIN_META[chars[r][c]].buildable) buildableCount++;
-        const minBuild = N === 5 ? 9 : N === 8 ? 17 : N === 10 ? 25 : 35;
+        const minBuild = N === 6 ? 15 : N === 8 ? 17 : N === 10 ? 25 : 35;
         if (buildableCount < minBuild) continue;
 
         // Step 7: 放置初始聚落（主島商站／良港附近）
@@ -1556,7 +1657,7 @@
         if (annualRain < 400 || waterTemp < 13) addStarter('reservoir', ([r,c]) => riverFlow.some(([rr,rc]) => cheb(r,c,rr,rc) === 1) ? 12 : 0);
 
         const adversity = (annualRain < 400 ? 1 : 0) + (waterTemp < 13 ? 1 : 0) + (summerTemp <= 19 ? 1 : 0) + (isInland ? 1 : 0) + (difficulty === 'harsh' ? 1 : 0);
-        const sizeGoldBonus = N === 5 ? -100 : N === 8 ? 0 : N === 10 ? 120 : 220;
+        const sizeGoldBonus = N === 6 ? -60 : N === 8 ? 0 : N === 10 ? 120 : 220;
         const baseGold = clamp(640 + sizeGoldBonus + adversity * 30 + (isArchipelago ? 30 : 0), 520, 1020);
         const riverDirLabel = riverFlow.length >= 2
           ? `(${riverFlow[0][0]+1},${riverFlow[0][1]+1})→(${riverFlow[riverFlow.length-1][0]+1},${riverFlow[riverFlow.length-1][1]+1})`
@@ -1592,16 +1693,24 @@
       state.selectedCell = null; state.hoveredCell = null; state.ended = false;
       state.selectedTool = 'inspect'; state.currentLayer = 'default';
 
-      const N = state.gridSize;
       state.grid = sc.mapLayout.map((rowStr, r) => rowStr.split('').map((code, c) => {
         const m = TERRAIN_META[code] || TERRAIN_META.P;
-        return { r, c, code, terrain: m.key, terrainName: m.name, buildable: m.buildable, flowOrder: null, building: null, localTemp: sc.summerTemp, localRain: sc.annualRain, rainShadow: 'none' };
+        return {
+          r, c, code, terrain: m.key, terrainName: m.name, buildable: m.buildable,
+          flowOrder: null, building: null, level: 0,
+          localTemp: sc.summerTemp, localRain: sc.annualRain, rainShadow: 'none'
+        };
       }));
       (sc.riverFlow || []).forEach(([r, c], i) => { if (state.grid[r]?.[c]) state.grid[r][c].flowOrder = i + 1; });
       computeMicroclimate(state.grid, sc);
-      (sc.starters || []).forEach(s => { if (state.grid[s.r]?.[s.c]?.buildable) state.grid[s.r][s.c].building = s.b; });
+      (sc.starters || []).forEach(s => {
+        if (state.grid[s.r]?.[s.c]?.buildable) {
+          state.grid[s.r][s.c].building = s.b;
+          state.grid[s.r][s.c].level = 1;
+        }
+      });
 
-      addLog(`🚩 受封抵達「${blind ? '神秘未知領地' : sc.name}」（${N}×${N}・${sc.shortTag}），共 ${state.maxSeasons} 季開拓期開始！`);
+      addLog(`🚩 受封抵達「${blind ? '神秘未知領地' : sc.name}」（${state.gridSize}×${state.gridSize}・${sc.shortTag}），共 ${state.maxSeasons} 季！`);
       closeScenarioModal();
       renderPalette();
       updateToolButtons();
@@ -1612,20 +1721,22 @@
     }
 
     /* =========================================================================
-       5. 空間區位與環境評估引擎（動態適配 N×N、跨海海運、邊境商站與雨影微氣候）
+       5. 空間區位與環境評估引擎（支援同格疊加等級、跨海海運、邊境商站與雨影微氣候）
        ========================================================================= */
     function evaluateWorld(customGrid = null) {
       const grid = customGrid || state.grid, sc = state.scenario, N = grid.length;
       const w = WIND_MAP[sc.windKey] || WIND_MAP.W;
-      const airDrift = N <= 5 ? 2 : N <= 8 ? 3 : 4;
+      const airDrift = N <= 6 ? 2 : N <= 8 ? 3 : 4;
       const airPoll = Array.from({ length: N }, () => Array(N).fill(0));
-      const riverPollAtFlow = new Map(), waterPlantAtFlow = new Set();
+      const riverPollAtFlow = new Map();
+      const waterPlantMaxLvAtFlow = new Map();
       const cellInfo = Array.from({ length: N }, () => Array(N).fill(null));
       const nodes = { markets:[], roads:[], hubs:[], seaports:[], mines:[], academies:[], parks:[], reservoirs:[], houses:[], rivers:[], farms:[], waterPlants:[] };
       const cropCounts = { rice:0, wheat:0, dairy:0, orchard:0, aquaculture:0 };
 
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
         const t = grid[r][c];
+        const lvl = t.building ? Math.max(1, t.level || 1) : 0;
         if (t.terrain === 'river') nodes.rivers.push(t);
         if (t.terrain === 'port' || t.terrain === 'border' || t.building === 'harbor') nodes.hubs.push(t);
         if (t.terrain === 'port' || t.building === 'harbor') nodes.seaports.push(t);
@@ -1637,7 +1748,7 @@
         if (t.building === 'reservoir') nodes.reservoirs.push(t);
         if (t.building === 'house') nodes.houses.push(t);
         if (t.building === 'water_plant') nodes.waterPlants.push(t);
-        if (cropCounts[t.building] !== undefined) { cropCounts[t.building]++; nodes.farms.push(t); }
+        if (cropCounts[t.building] !== undefined) { cropCounts[t.building] += lvl; nodes.farms.push(t); }
       }
 
       // 群島跨海海運連線：領地內 ≥2 座海港自動互通市場、礦產、農產與物流
@@ -1646,33 +1757,41 @@
       const maritimeHasMine = maritimeActive && nodes.seaports.some(sp => nodes.mines.some(mn => cheb(sp.r, sp.c, mn.r, mn.c) <= 2));
       const maritimeHasFarm = maritimeActive && nodes.seaports.some(sp => nodes.farms.some(fm => cheb(sp.r, sp.c, fm.r, fm.c) <= 2));
 
-      // 空汙順風飄移 + 水汙沿河川流序向下擴散
+      // 空汙順風飄移（依等級倍率放大）+ 水汙沿河川流序向下擴散
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
         const t = grid[r][c], b = t.building ? BUILDINGS[t.building] : null;
         if (!b) continue;
+        const lvl = Math.max(1, t.level || 1);
         if (b.poll > 0) {
-          airPoll[r][c] += b.poll;
+          const emitAir = b.poll * lvl;
+          airPoll[r][c] += emitAir;
           for (let s = 1; s <= airDrift; s++) {
             const nr = r + w.dr * s, nc = c + w.dc * s;
             if (nr < 0 || nr >= N || nc < 0 || nc >= N) break;
             const factor = Math.max(0.25, 1 - (s / (airDrift + 1)));
-            airPoll[nr][nc] += b.poll * factor;
+            airPoll[nr][nc] += emitAir * factor;
           }
           if (t.building === 'heavy') {
             for (const rv of nodes.rivers) {
               if (cheb(r, c, rv.r, rv.c) <= 1 && rv.flowOrder) {
-                riverPollAtFlow.set(rv.flowOrder, (riverPollAtFlow.get(rv.flowOrder) || 0) + 12);
+                riverPollAtFlow.set(rv.flowOrder, (riverPollAtFlow.get(rv.flowOrder) || 0) + 12 * lvl);
               }
             }
           }
         }
         if (t.building === 'park') {
+          const cut = 4.5 * lvl;
           for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-            if (airPoll[r+dr]?.[c+dc] !== undefined) airPoll[r+dr][c+dc] = Math.max(0, airPoll[r+dr][c+dc] - 4.5);
+            if (airPoll[r+dr]?.[c+dc] !== undefined) airPoll[r+dr][c+dc] = Math.max(0, airPoll[r+dr][c+dc] - cut);
           }
         }
         if (t.building === 'water_plant') {
-          for (const rv of nodes.rivers) if (cheb(r, c, rv.r, rv.c) <= 1 && rv.flowOrder) waterPlantAtFlow.add(rv.flowOrder);
+          for (const rv of nodes.rivers) {
+            if (cheb(r, c, rv.r, rv.c) <= 1 && rv.flowOrder) {
+              const prev = waterPlantMaxLvAtFlow.get(rv.flowOrder) || 0;
+              if (lvl > prev) waterPlantMaxLvAtFlow.set(rv.flowOrder, lvl);
+            }
+          }
         }
       }
 
@@ -1681,7 +1800,8 @@
       let accWater = 0;
       for (let f = 1; f <= maxFlow; f++) {
         accWater += (riverPollAtFlow.get(f) || 0);
-        if (waterPlantAtFlow.has(f)) accWater *= 0.25;
+        const wpLv = waterPlantMaxLvAtFlow.get(f) || 0;
+        if (wpLv > 0) accWater *= getWaterPlantPassRatio(wpLv);
         riverWaterPoll.set(f, accWater);
       }
 
@@ -1695,8 +1815,15 @@
       // 沿岸重工與受汙染出海口會向周邊海域／海岸擴散水汙（影響海洋箱網與沿海魚塭）
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
         if (grid[r][c].building === 'heavy') {
-          const hasCoastalFilter = nodes.waterPlants.some(wp => cheb(r, c, wp.r, wp.c) <= 2);
-          const emit = hasCoastalFilter ? 2.5 : 9;
+          const heavyLv = Math.max(1, grid[r][c].level || 1);
+          let bestFilterLv = 0;
+          for (const wpNode of nodes.waterPlants) {
+            if (cheb(r, c, wpNode.r, wpNode.c) <= 2) {
+              bestFilterLv = Math.max(bestFilterLv, Math.max(1, wpNode.level || 1));
+            }
+          }
+          const baseEmit = bestFilterLv > 0 ? 9 * getWaterPlantPassRatio(bestFilterLv) : 9;
+          const emit = baseEmit * heavyLv;
           for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
             const nt = grid[r+dr]?.[c+dc];
             if (nt && (nt.terrain === 'sea' || nt.terrain === 'coast')) {
@@ -1720,7 +1847,7 @@
       }
 
       let totalRevenue = 0, totalUpkeep = 0, laborSupply = 0, laborDemand = 0, foodProd = 0, foodNeed = 10;
-      let rawPollution = 0, ecoMitigation = 0, happySum = 0, houseCount = 0;
+      let rawPollution = 0, ecoMitigation = 0, happySum = 0, houseWeight = 0;
       let upwindAirIssues = 0, downstreamWaterIssues = 0, wrongCropIssues = 0, techNoAcademyCount = 0;
       const goodSynergies = [];
       const hasAnyAcademy = nodes.academies.length > 0;
@@ -1750,6 +1877,7 @@
         if (t.terrain === 'forest_nat' && !t.building) ecoMitigation += 2;
 
         const info = {
+          level: t.building ? Math.max(1, t.level || 1) : 0,
           rev:0, upkeep:0, net:0, food:0, airP:airPoll[r][c], waterP:localWaterPoll[r][c],
           effTemp, effRain, nearRoad, nearMarket, nearRiver, nearReservoir, nearHub, nearSeaport,
           maritimeConnected, effectiveWaterTemp, hasWaterSource, suitability:1.0, bonuses:[], warnings:[]
@@ -1757,10 +1885,11 @@
 
         if (t.building) {
           const b = BUILDINGS[t.building];
-          if (b.labor < 0) laborSupply += Math.abs(b.labor); else laborDemand += b.labor;
+          const lvl = info.level;
+          if (b.labor < 0) laborSupply += Math.abs(b.labor) * lvl; else laborDemand += b.labor * lvl;
           let mult = 1.0, extraCost = 0;
 
-          // 農業與水產養殖適配（純地理物理運算）
+          // 農業與水產養殖適配
           if (b.cat === 'agri') {
             if (t.building === 'rice') {
               if (effTemp >= 25) { mult *= 1.25; info.bonuses.push(`高溫積溫足 (${effTemp}°C, +25%)`); }
@@ -1791,7 +1920,7 @@
               if (effTemp <= 15) { mult *= 0.65; info.warnings.push('低溫易遭霜害 (-35%)'); }
             }
             if (t.building === 'aquaculture') {
-              rawPollution += b.poll;
+              rawPollution += b.poll * lvl;
               if (t.terrain === 'sea') {
                 let nearLand = false;
                 for (let dr = -1; dr <= 1 && !nearLand; dr++) for (let dc = -1; dc <= 1; dc++) {
@@ -1804,7 +1933,7 @@
                 } else if (nearLand) {
                   mult *= 1.18; info.bonuses.push('近岸海域箱網易管理 (+18%)');
                 } else {
-                  mult *= 0.76; extraCost += 12; info.warnings.push('外海風浪大且運補昂貴 (-24%, +12G)');
+                  mult *= 0.76; extraCost += 12; info.warnings.push('外海風浪大且運補昂貴 (-24%)');
                 }
                 if (sc.waterTemp >= 18) { mult *= 1.18; info.bonuses.push(`暖水海溫 (${sc.waterTemp}°C) 宜石斑／鯛魚 (+18%)`); }
                 else if (sc.waterTemp <= 13) { mult *= 1.16; info.bonuses.push(`冷水海溫 (${sc.waterTemp}°C) 宜鮭鱒箱網 (+16%)`); }
@@ -1817,13 +1946,13 @@
               } else if (t.terrain === 'coast') {
                 mult *= 1.22; info.bonuses.push('沿海低地引海水魚塭 (+22%)');
                 if (effTemp <= 14) { mult *= 0.78; info.warnings.push(`低溫 (${effTemp}°C) 魚塭易寒害 (-22%)`); }
-                if (effRain < 350 && !nearRiver) { extraCost += 6; info.warnings.push('乾燥蒸發強需調鹽度 (+6G)'); }
+                if (effRain < 350 && !nearRiver) { extraCost += 6; info.warnings.push('乾燥蒸發強需調鹽度 (+6G/層)'); }
               } else {
                 if (nearRiver || nearReservoir) {
                   mult *= 1.15; info.bonuses.push('臨河／水庫淡水魚塭 (+15%)');
                 } else {
-                  mult *= 0.65; extraCost += 12; rawPollution += 3; wrongCropIssues++;
-                  info.warnings.push('無地表水源・超抽地下水恐致地層下陷 (-35%, +12G)');
+                  mult *= 0.65; extraCost += 12; rawPollution += 3 * lvl; wrongCropIssues++;
+                  info.warnings.push('無地表水源・超抽地下水恐地層下陷 (-35%)');
                 }
               }
               if (nearMarket || nearHub || maritimeConnected) {
@@ -1858,7 +1987,7 @@
               else if (maritimeConnected && maritimeHasMine) { mult *= 1.25; hasRaw = true; info.bonuses.push('🚢 跨海礦砂海運直達 (+25%)'); goodSynergies.push(`海運礦業鏈：(${r+1},${c+1}) 跨海輸入他島礦砂`); }
               if (nearHub) { mult *= 1.25; hasRaw = true; info.bonuses.push(sc.isInland ? '陸路指向：近邊境商站 (+25%)' : '港運指向：近海港 (+25%)'); }
               if (nearRiver) { mult *= 1.15; info.bonuses.push('冷卻水源便利 (+15%)'); }
-              if (!hasRaw) { extraCost += 20; info.warnings.push('缺礦脈/良港/商站，運費 +20G'); }
+              if (!hasRaw) { extraCost += 20; info.warnings.push('缺礦脈/良港/商站，運費 +20G/層'); }
             }
             if (t.building === 'tech') {
               if (nearAcademy) { mult *= 1.45; info.bonuses.push('技術聚集：緊鄰學院 (+45%)'); goodSynergies.push(`技術指向：(${r+1},${c+1}) 科技園連結學院`); }
@@ -1868,8 +1997,8 @@
             }
             if (maritimeConnected) { mult *= 1.15; info.bonuses.push('🚢 跨海海運出口 (+15%)'); }
             else if (nearRoad || nearHub) { mult *= 1.1; info.bonuses.push('商道連通降運費 (+10%)'); }
-            else { extraCost += 10; info.warnings.push('未連通道路/商站，物流 +10G'); }
-            rawPollution += b.poll;
+            else { extraCost += 10; info.warnings.push('未連通道路/商站，物流 +10G/層'); }
+            rawPollution += b.poll * lvl;
           }
 
           if (t.building === 'harbor') {
@@ -1879,10 +2008,9 @@
             } else {
               info.warnings.push('再建第 2 座海運港口即可開啟跨海連線！');
             }
-            rawPollution += b.poll;
+            rawPollution += b.poll * lvl;
           }
           if (t.building === 'house') {
-            houseCount++;
             let hScore = 82;
             if (nearPark) { hScore += 10; info.bonuses.push('鄰近綠地公園 (幸福+10)'); }
             if (nearMarket) { hScore += 6; info.bonuses.push('商業機能便利 (幸福+6)'); }
@@ -1891,22 +2019,27 @@
               upwindAirIssues++;
               info.warnings.push('⚠️ 上風處空汙飄入住宅區！');
             }
-            happySum += clamp(hScore, 20, 100);
-            foodNeed += Math.abs(b.food);
-            rawPollution += b.poll;
+            happySum += clamp(hScore, 20, 100) * lvl;
+            houseWeight += lvl;
+            foodNeed += Math.abs(b.food) * lvl;
+            rawPollution += b.poll * lvl;
           }
           if (t.building === 'market') {
             if (maritimeConnected) { mult *= 1.35; info.bonuses.push('🚢 跨海海運貿易中心 (+35%)'); }
             else if (nearRoad || nearHub) { mult *= 1.25; info.bonuses.push('交通樞紐溢價 (+25%)'); }
-            rawPollution += b.poll;
+            rawPollution += b.poll * lvl;
           }
-          if (b.cat === 'eco') ecoMitigation += Math.abs(b.poll);
+          if (t.building === 'water_plant') {
+            const pct = Math.round((1 - getWaterPlantPassRatio(lvl)) * 100);
+            info.bonuses.push(`攔截下游／沿岸水汙 ${pct}%`);
+          }
+          if (b.cat === 'eco') ecoMitigation += Math.abs(b.poll) * lvl;
 
           info.suitability = mult;
-          info.rev = Math.round(b.baseRev * mult);
-          info.upkeep = b.upkeep + extraCost;
+          info.rev = Math.round(b.baseRev * lvl * mult);
+          info.upkeep = (b.upkeep + extraCost) * lvl;
           info.net = info.rev - info.upkeep;
-          if (b.food > 0) { info.food = Math.round(b.food * clamp(mult, 0.4, 1.5)); foodProd += info.food; }
+          if (b.food > 0) { info.food = Math.round(b.food * lvl * clamp(mult, 0.4, 1.5)); foodProd += info.food; }
           totalRevenue += info.rev;
           totalUpkeep += info.upkeep;
         }
@@ -1923,13 +2056,13 @@
       const foodRatio = Math.round((foodProd / Math.max(1, foodNeed)) * 100);
       const netPoll = Math.max(0, rawPollution + upwindAirIssues * 6 + downstreamWaterIssues * 7 - ecoMitigation);
       const ecoScore = clamp(Math.round(100 - netPoll * 1.45), 0, 100);
-      let happiness = houseCount > 0 ? Math.round(happySum / houseCount) : 78;
+      let happiness = houseWeight > 0 ? Math.round(happySum / houseWeight) : 78;
       if (foodRatio < 80) happiness -= Math.round((80 - foodRatio) * 0.35);
       if (laborDemand > laborSupply) happiness -= 8;
       happiness = clamp(happiness, 10, 100);
 
-      // 綜合評分（依地圖尺寸調整經濟滿分基準）
-      const econTarget = N <= 5 ? 360 : N <= 8 ? 600 : N <= 10 ? 880 : 1150;
+      // 綜合評分（配合疊加機制上調各尺寸經濟滿分基準）
+      const econTarget = N <= 6 ? 560 : N <= 8 ? 800 : N <= 10 ? 1180 : 1550;
       const econScore = clamp(Math.round((Math.max(0, netIncome) / econTarget) * 100), 0, 100);
       const foodScore = clamp(foodRatio, 0, 100);
       const totalScore = Math.round(econScore * 0.35 + foodScore * 0.25 + happiness * 0.20 + ecoScore * 0.20);
@@ -1963,7 +2096,7 @@
       document.getElementById('header-icon').textContent = state.blindMode ? '❓' : sc.icon;
       document.getElementById('header-title').textContent = state.blindMode ? `神秘未知領地 (${sc.seedCode || '盲測'})` : sc.name;
       document.getElementById('header-size-badge').textContent = `${state.gridSize}×${state.gridSize}`;
-      document.getElementById('header-climate-badge').textContent = state.blindMode ? '盲測模式・請判讀溫雨圖' : sc.climate;
+      document.getElementById('header-climate-badge').textContent = state.blindMode ? '盲測・請判讀溫雨圖' : sc.climate;
       document.getElementById('season-label').textContent = `第 ${year} 年・${sNames[(state.season - 1) % 4]} (${state.season}/${state.maxSeasons})`;
 
       const seedBadge = document.getElementById('header-seed-badge');
@@ -1978,11 +2111,11 @@
       document.getElementById('stat-food').textContent = `${ev.foodRatio}%`;
       document.getElementById('stat-happy').textContent = ev.happiness;
       document.getElementById('stat-eco').textContent = ev.ecoScore;
-      document.getElementById('score-preview').textContent = `預估總分 ${ev.totalScore}`;
+      document.getElementById('score-preview').textContent = `總分 ${ev.totalScore}`;
 
       const w = WIND_MAP[sc.windKey] || WIND_MAP.W;
-      const hubTag = ev.maritimeActive ? `⚓ 跨海海運連線 (${ev.seaports.length}港)` : sc.isInland ? '🐫 內陸商站' : '⚓ 沿海良港';
-      document.getElementById('compass-indicator').textContent = `🧭 北↑｜風向：${w.label}｜${hubTag}｜河川：${sc.riverDirLabel}`;
+      const hubTag = ev.maritimeActive ? `⚓ 跨海連線(${ev.seaports.length}港)` : sc.isInland ? '🐫 內陸商站' : '⚓ 沿海良港';
+      document.getElementById('compass-indicator').textContent = `🧭 北↑｜${w.label}｜${hubTag}｜河川：${sc.riverDirLabel}`;
     }
 
     function renderClimograph() {
@@ -2031,6 +2164,7 @@
     function toggleClimograph() {
       state.climographOpen = !state.climographOpen;
       document.getElementById('climograph-card').classList.toggle('hidden', !state.climographOpen);
+      if (state.lastEval) requestAnimationFrame(() => renderShippingLanes(state.lastEval));
     }
 
     function renderMap(ev) {
@@ -2044,27 +2178,35 @@
       gridEl.classList.toggle('land-grid-dragging', state.selectedTool !== 'inspect');
 
       const legends = {
-        default: '<span>〰️河川</span><span>🌊海域</span><span>🚧他國國界</span><span>⚓海港(≥2跨海)</span><span>🐫商站</span><span>⛏️礦脈</span><span>🏔️高山</span>',
-        climate: '<span>🟦迎風多雨 (≥1000mm)</span><span>🟨乾燥/背風雨影 (&lt;450mm)</span><span>大圖請滑過看詳細溫雨</span>',
+        default: '<span>〰️河川</span><span>🌊海域</span><span>🚧國界</span><span>⚓海港(≥2跨海)</span><span>🐫商站</span><span>⛏️礦脈</span><span>🏔️高山</span><span>🟦紫金紅框：Lv2~Lv5疊加</span>',
+        climate: '<span>🟦迎風多雨 (≥1000mm)</span><span>🟨乾燥/背風雨影 (&lt;450mm)</span><span>滑過檢視詳細溫雨</span>',
         flow: '<span>💨盛行風向箭頭</span><span>🔵數字：河川上游(1)→下游流序</span>',
-        transport: '<span>🟡光暈：道路/市集/商站/海港圈</span><span>🔵虛線：跨海海運航線</span>',
+        transport: '<span>🟡光暈：道路/市集/商站圈</span><span>🔵虛線：跨海海運航線</span>',
         pollution: '<span>🟢安全(0)</span><span>🟡輕(1~4)</span><span>🟠中(5~11)</span><span>🔴危險(≥12)</span>'
       };
       document.getElementById('map-legend').innerHTML = legends[state.currentLayer] || '';
+
+      const lvBadgeColor = {
+        2: 'bg-sky-600 text-white',
+        3: 'bg-violet-600 text-white',
+        4: 'bg-amber-500 text-slate-950',
+        5: 'bg-rose-600 text-white'
+      };
 
       let html = '';
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
         const t = grid[r][c], info = ev.cellInfo[r][c];
         const b = t.building ? BUILDINGS[t.building] : null;
+        const lvl = b ? Math.max(1, t.level || 1) : 0;
         const sel = state.selectedCell && state.selectedCell.r === r && state.selectedCell.c === c;
-        const iconSize = isUltra ? 'text-sm sm:text-lg' : isDense ? 'text-base sm:text-xl' : 'text-xl sm:text-3xl';
+        const iconSize = isUltra ? 'text-base sm:text-lg' : isDense ? 'text-lg sm:text-xl' : 'text-2xl sm:text-3xl';
         const mainIcon = b
-          ? `<span class="${iconSize} leading-none drop-shadow-sm pointer-events-none">${b.icon}</span>`
+          ? `<span class="${iconSize} leading-none drop-shadow-sm pointer-events-none">${getBuildingIcon(b.id, lvl)}</span>`
           : (TERRAIN_META[t.code].icon && !(isUltra && (t.code === 'S' || t.code === 'G'))
             ? `<span class="${isUltra ? 'text-[10px]' : isDense ? 'text-xs' : 'text-base'} opacity-85 leading-none pointer-events-none">${TERRAIN_META[t.code].icon}</span>`
             : '');
 
-        let overlay = '', badge = '';
+        let overlay = '', badge = '', lvBadge = '';
         if (state.currentLayer === 'climate' && t.code !== 'S' && t.code !== 'G') {
           const bg = info.effRain >= 1000 ? 'rgba(14,165,233,0.38)' : info.effRain < 450 ? 'rgba(245,158,11,0.42)' : 'rgba(34,197,94,0.18)';
           const tag = t.rainShadow === 'windward' ? '迎' : t.rainShadow === 'leeward' ? '背' : '';
@@ -2091,14 +2233,19 @@
           if (info.warnings.length) badge = `<span class="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-1 ring-white pointer-events-none"></span>`;
           else if (info.suitability >= 1.25) badge = `<span class="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-1 ring-white pointer-events-none"></span>`;
         }
+        if (b && lvl >= 2) {
+          const bSize = isUltra ? 'text-[7px] px-0.5 leading-tight' : 'text-[8.5px] px-1 leading-tight';
+          lvBadge = `<span class="absolute bottom-0.5 right-0.5 ${bSize} font-black rounded shadow pointer-events-none ${lvBadgeColor[lvl] || 'bg-slate-800 text-white'}">L${lvl}</span>`;
+        }
 
+        const lvCls = b && lvl >= 2 ? `tile-lv-${lvl}` : '';
         const coordSpan = !isDense ? `<span class="absolute top-0.5 left-1 text-[8px] font-bold opacity-35 leading-none pointer-events-none">${r+1},${c+1}</span>` : '';
-        html += `<div id="cell-${r}-${c}" data-r="${r}" data-c="${c}" onmousedown="onCellMouseDown(event,${r},${c})" onmouseenter="onCellMouseEnter(${r},${c})" onmouseleave="handleCellLeave()" class="tile-cell terrain-${t.terrain} ${sel ? 'tile-selected' : ''} flex items-center justify-center">
-          ${coordSpan}${mainIcon}${overlay}${badge}
+        html += `<div id="cell-${r}-${c}" data-r="${r}" data-c="${c}" onmousedown="onCellMouseDown(event,${r},${c})" onmouseenter="onCellMouseEnter(${r},${c})" onmouseleave="handleCellLeave()" class="tile-cell terrain-${t.terrain} ${lvCls} ${sel ? 'tile-selected' : ''} flex items-center justify-center">
+          ${coordSpan}${mainIcon}${overlay}${badge}${lvBadge}
         </div>`;
       }
       gridEl.innerHTML = html;
-      renderShippingLanes(ev);
+      requestAnimationFrame(() => renderShippingLanes(ev));
     }
 
     function renderShippingLanes(ev) {
@@ -2144,76 +2291,112 @@
       const body = document.getElementById('inspector-body');
       const coord = document.getElementById('inspector-coord');
       if (!target || !state.lastEval) {
-        coord.textContent = '滑過地圖檢視';
+        coord.textContent = '滑過檢視';
         return;
       }
       const { r, c } = target, t = state.grid[r][c], info = state.lastEval.cellInfo[r][c];
-      coord.textContent = `(${r+1}, ${c+1})`;
+      coord.textContent = `(${r+1},${c+1})`;
 
       if (t.code === 'G') {
-        body.innerHTML = `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-700">
-          <div class="text-sm font-black mb-1">${TERRAIN_META[t.code].icon} ${t.terrainName}</div>
-          <p class="text-[11px] text-slate-500">鄰國疆界，不可跨界建造。貼近國界的「🐫 邊境商站」可享陸路出口紅利。</p>
+        body.innerHTML = `<div class="p-2 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-700">
+          <div class="text-xs font-black mb-0.5">${TERRAIN_META[t.code].icon} ${t.terrainName}</div>
+          <p class="text-[10px] text-slate-500 leading-snug">鄰國疆界，不可跨界建造。貼近國界的「🐫 邊境商站」享陸路出口紅利。</p>
         </div>`;
         return;
       }
 
       const b = t.building ? BUILDINGS[t.building] : null;
-      const rsText = t.code === 'S' ? '🌊 海洋水域' : (t.rainShadow === 'windward' ? '🟦 迎風多雨' : t.rainShadow === 'leeward' ? '🟨 背風雨影' : '平緩微氣候');
+      const lvl = b ? Math.max(1, t.level || 1) : 0;
+      const rsText = t.code === 'S' ? '🌊海域' : (t.rainShadow === 'windward' ? '🟦迎風' : t.rainShadow === 'leeward' ? '🟨雨影' : '平緩');
       let preview = '';
       const ab = BUILDINGS[state.selectedTool];
+
       if (ab && !t.building && canBuildOnTerrain(ab, t)) {
+        // 空地興建試算
         const clone = state.grid.map(row => row.map(cell => ({ ...cell })));
-        clone[r][c].building = ab.id;
+        clone[r][c].building = ab.id; clone[r][c].level = 1;
         const pEv = evaluateWorld(clone), pInfo = pEv.cellInfo[r][c];
-        const stars = pInfo.suitability >= 1.3 ? '⭐⭐⭐ 極佳' : pInfo.suitability >= 1.0 ? '⭐⭐ 適宜' : pInfo.suitability >= 0.7 ? '⭐ 普通' : '⚠️ 劣勢';
+        const stars = pInfo.suitability >= 1.3 ? '⭐⭐⭐' : pInfo.suitability >= 1.0 ? '⭐⭐' : pInfo.suitability >= 0.7 ? '⭐' : '⚠️';
         const dispPrevName = getBuildingDisplayName(ab.id, t.terrain);
-        preview = `<div class="p-2 rounded-xl bg-amber-50 border border-amber-300 space-y-1">
-          <div class="flex items-center justify-between font-black text-amber-950"><span>試算：${ab.icon} ${dispPrevName}</span><span>${stars}</span></div>
-          <div class="text-[11px] font-bold">預估淨收：<span class="${pInfo.net >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${pInfo.net >= 0 ? '+' : ''}${pInfo.net}G/季</span>｜造價 ${ab.cost}G</div>
-          ${pInfo.bonuses.slice(0,2).map(x => `<div class="text-[10px] text-emerald-700 font-bold">✓ ${x}</div>`).join('')}
-          ${pInfo.warnings.slice(0,2).map(x => `<div class="text-[10px] text-rose-700 font-bold">! ${x}</div>`).join('')}
+        preview = `<div class="p-1.5 rounded-xl bg-amber-50 border border-amber-300 space-y-0.5">
+          <div class="flex items-center justify-between font-black text-amber-950 text-[10.5px]"><span>試算 ${ab.icon}${dispPrevName}</span><span>${stars}</span></div>
+          <div class="text-[10px] font-bold">淨收 <span class="${pInfo.net >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${pInfo.net >= 0 ? '+' : ''}${pInfo.net}G</span>｜造價 ${ab.cost}G</div>
+          ${pInfo.bonuses.slice(0,2).map(x => `<div class="text-[9.5px] text-emerald-700 font-bold leading-snug">✓ ${x}</div>`).join('')}
+          ${pInfo.warnings.slice(0,2).map(x => `<div class="text-[9.5px] text-rose-700 font-bold leading-snug">! ${x}</div>`).join('')}
+        </div>`;
+      } else if (ab && b && ab.id === b.id) {
+        // 同格重疊升級試算
+        if (lvl < b.maxLevel) {
+          const nextLv = lvl + 1;
+          const upCost = getUpgradeCost(b, nextLv);
+          const clone = state.grid.map(row => row.map(cell => ({ ...cell })));
+          clone[r][c].level = nextLv;
+          const pEv = evaluateWorld(clone), pInfo = pEv.cellInfo[r][c];
+          const dNet = pInfo.net - info.net;
+          const dLabor = b.labor < 0 ? Math.abs(b.labor) : 0;
+          const dFood = pInfo.food - info.food;
+          const extraTags = [];
+          if (dLabor > 0) extraTags.push(`勞力 +${dLabor}`);
+          if (dFood > 0) extraTags.push(`糧食 +${dFood}`);
+          if (b.id === 'water_plant') extraTags.push(`攔截 ${Math.round((1 - getWaterPlantPassRatio(nextLv)) * 100)}%`);
+          if (b.poll > 0) extraTags.push(`汙染 +${b.poll}`);
+          preview = `<div class="p-1.5 rounded-xl bg-purple-50 border border-purple-300 space-y-0.5">
+            <div class="flex items-center justify-between font-black text-purple-950 text-[10.5px]"><span>⬆️ 升級 Lv${lvl}→Lv${nextLv}</span><span>${upCost}G</span></div>
+            <div class="text-[10px] font-bold">淨收變化：<span class="${dNet >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${dNet >= 0 ? '+' : ''}${dNet}G</span></div>
+            ${extraTags.length ? `<div class="text-[9.5px] font-bold text-purple-800">${extraTags.join('｜')}</div>` : ''}
+            <div class="text-[9.5px] font-bold text-purple-600">單擊原地升級（拖曳不觸發）</div>
+          </div>`;
+        } else {
+          preview = `<div class="p-1.5 rounded-xl bg-slate-100 border border-slate-300 text-[10px] font-black text-slate-600 text-center">已達最高等級 (Lv${b.maxLevel}/${b.maxLevel})</div>`;
+        }
+      } else if (state.selectedTool === 'demolish' && b) {
+        const refund = getDemolishRefund(b, lvl);
+        preview = `<div class="p-1.5 rounded-xl bg-rose-50 border border-rose-300 text-[10px] font-bold text-rose-900">
+          🪓 ${lvl > 1 ? `降級 Lv${lvl}→Lv${lvl-1}` : '移除此建築'}｜退回 <b>+${refund}G</b>
         </div>`;
       }
 
       body.innerHTML = `
-        <div class="flex items-center justify-between">
-          <span class="font-black text-slate-900">${b ? `${b.icon} ${getBuildingDisplayName(b.id, t.terrain)}` : t.terrainName}</span>
-          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${rsText}</span>
+        <div class="flex items-center justify-between gap-1">
+          <span class="font-black text-slate-900 truncate">${b ? `${getBuildingIcon(b.id, lvl)} ${getBuildingDisplayName(b.id, t.terrain)} <span class="text-purple-700">L${lvl}/${b.maxLevel}</span>` : t.terrainName}</span>
+          <span class="text-[9.5px] font-bold px-1 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${rsText}</span>
         </div>
-        <div class="grid grid-cols-3 gap-1 text-[9.5px] font-bold bg-slate-50 p-1 rounded-xl border border-slate-100 text-center">
-          <span>夏 ${info.effTemp}°C</span><span>雨 ${info.effRain}mm</span><span>水溫 ${info.effectiveWaterTemp}°C</span>
+        <div class="grid grid-cols-3 gap-0.5 text-[9.5px] font-bold bg-slate-50 p-1 rounded-xl border border-slate-100 text-center">
+          <span>夏${info.effTemp}°</span><span>雨${info.effRain}</span><span>水${info.effectiveWaterTemp}°</span>
         </div>
         ${preview}
-        ${b ? `<div class="space-y-0.5 text-[11px]">
-          <div class="font-black">本季淨收：<span class="${info.net >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${info.net >= 0 ? '+' : ''}${info.net}G</span>（產 ${info.rev} / 維 ${info.upkeep}）</div>
-          ${info.bonuses.map(x => `<div class="text-emerald-700 font-bold">✓ ${x}</div>`).join('')}
-          ${info.warnings.map(x => `<div class="text-rose-700 font-bold">! ${x}</div>`).join('')}
-        </div>` : (!preview ? `<div class="text-[11px] text-slate-500 space-y-0.5 font-medium">
+        ${b ? `<div class="space-y-0.5 text-[10px]">
+          <div class="font-black">淨收 <span class="${info.net >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${info.net >= 0 ? '+' : ''}${info.net}G</span>（${info.rev}/${info.upkeep}）</div>
+          ${b.labor < 0 ? `<div class="font-bold text-sky-700">👥 供給勞力：${Math.abs(b.labor) * lvl}（${Math.abs(b.labor)}×${lvl}）</div>` : ''}
+          ${info.food > 0 ? `<div class="font-bold text-lime-700">🌾 產糧：${info.food}</div>` : ''}
+          ${info.bonuses.slice(0,4).map(x => `<div class="text-emerald-700 font-bold leading-snug">✓ ${x}</div>`).join('')}
+          ${info.warnings.slice(0,4).map(x => `<div class="text-rose-700 font-bold leading-snug">! ${x}</div>`).join('')}
+        </div>` : (!preview ? `<div class="text-[10px] text-slate-500 space-y-0.5 font-medium leading-snug">
           ${t.code === 'S'
-            ? `<div>🐟 可直接建「<b>魚塭箱網（海洋箱網）</b>」利用海域！</div><div>⚓ 相鄰海岸可興建「海運港口」啟動跨海航線。</div><div>${info.waterP >= 4 ? '⚠️ 沿岸重工／河口廢水已汙染此海域！' : '✅ 海域水質潔淨'}｜水汙 ${info.waterP.toFixed(1)}</div>`
-            : `<div>${info.maritimeConnected ? '⚓ 跨海海運覆蓋中（互通他島市場與物流！）' : (info.nearRoad || info.nearHub ? '✅ 交通便利（道路／商站／良港鄰近）' : '• 距離道路／商站較遠')}</div>
-               <div>${t.code === 'R' ? '🐟 可直接於河道設置「<b>魚塭箱網（河川箱網）</b>」！' : (info.hasWaterSource ? '✅ 供水覆蓋充足' : '⚠️ 乾燥缺水（建議河川或水庫旁）')}</div>
-               <div>${info.airP >= 5 ? '⚠️ 位於空汙飄散帶！' : '✅ 空氣品質良好'}｜水汙 ${info.waterP.toFixed(1)}</div>`}
+            ? `<div>🐟 可建「魚塭箱網（海洋箱網）」</div><div>⚓ 鄰近海岸可建海運港口</div><div>${info.waterP >= 4 ? '⚠️ 海域遭廢水汙染' : '✅ 水質潔淨'}｜水汙 ${info.waterP.toFixed(1)}</div>`
+            : `<div>${info.maritimeConnected ? '⚓ 跨海海運覆蓋中' : (info.nearRoad || info.nearHub ? '✅ 交通便利' : '• 距道路／商站較遠')}</div>
+               <div>${t.code === 'R' ? '🐟 可建「河川箱網」' : (info.hasWaterSource ? '✅ 供水充足' : '⚠️ 乾燥缺水')}</div>
+               <div>${info.airP >= 5 ? '⚠️ 空汙飄散帶' : '✅ 空氣良好'}｜水汙 ${info.waterP.toFixed(1)}</div>`}
         </div>` : '')}`;
     }
 
     function renderAdvisor(ev) {
       const tips = [];
-      if (ev.upwindAirIssues > 0) tips.push({ t:'bad', x:`【空汙警報】有 ${ev.upwindAirIssues} 處住宅位在重工下風處！請改設於下風區或蓋森林公園阻隔。` });
-      if (ev.downstreamWaterIssues > 0) tips.push({ t:'bad', x:`【水汙警報】${ev.downstreamWaterIssues} 處農田／魚塭箱網遭上游或沿岸重工廢水汙染，請建「💧 淨水處理」！` });
-      if (ev.foodRatio < 85) tips.push({ t:'warn', x:`【糧食偏低】自給率 ${ev.foodRatio}%，建議加開適地農田避免幸福度下滑。` });
-      if (ev.maritimeActive) tips.push({ t:'good', x:`【跨海海運網】${ev.seaports.length} 座海港已自動串聯，跨島互通市場、礦砂與 +15% 物流紅利！` });
-      else if (ev.seaports.length === 1) tips.push({ t:'warn', x:`【海運潛力】再於他處海岸建 1 座「⚓ 海運港口」即可啟動跨海物流連線！` });
-      ev.goodSynergies.slice(0, 2).forEach(x => tips.push({ t:'good', x }));
-      if (!tips.length) tips.push({ t:'good', x:'目前空間分區相當平衡！可持續擴展交通幹線或升級高附加價值產業。' });
+      if (ev.upwindAirIssues > 0) tips.push({ t:'bad', x:`【空汙】${ev.upwindAirIssues} 處住宅在下風處，請遷移重工或加蓋/升級森林公園。` });
+      if (ev.downstreamWaterIssues > 0) tips.push({ t:'bad', x:`【水汙】${ev.downstreamWaterIssues} 處農漁遭廢水汙染，請建或升級「💧淨水處理」。` });
+      if (ev.foodRatio < 85) tips.push({ t:'warn', x:`【糧食】自給率 ${ev.foodRatio}%，可加開或同格升級適地農漁！` });
+      if (ev.laborDemand > ev.laborSupply) tips.push({ t:'warn', x:`【缺工】需 ${ev.laborDemand} / 供 ${ev.laborSupply}（懲罰 -${ev.laborPenalty}G），單擊住宅可原地升級 +5 勞力！` });
+      if (ev.maritimeActive) tips.push({ t:'good', x:`【海運網】${ev.seaports.length} 座海港已跨海互通物流與 +15% 紅利！` });
+      else if (ev.seaports.length === 1) tips.push({ t:'warn', x:`【海運】再建第 2 座海運港口即可開啟跨海航線！` });
+      [...new Set(ev.goodSynergies)].slice(0, 2).forEach(x => tips.push({ t:'good', x }));
+      if (!tips.length) tips.push({ t:'good', x:'空間配置均衡！土地有限時記得用「同格疊加升級」往立體發展。' });
 
       const cls = {
         bad: 'bg-rose-50 border-rose-200 text-rose-900',
         warn: 'bg-amber-50 border-amber-200 text-amber-900',
         good: 'bg-emerald-50 border-emerald-200 text-emerald-900'
       };
-      document.getElementById('geo-tips').innerHTML = tips.map(tp => `<div class="p-2 rounded-xl border font-bold leading-snug ${cls[tp.t]}">${tp.x}</div>`).join('');
+      document.getElementById('geo-tips').innerHTML = tips.map(tp => `<div class="p-1.5 rounded-xl border font-bold leading-snug ${cls[tp.t]}">${tp.x}</div>`).join('');
     }
 
     function renderTrends(ev) {
@@ -2234,17 +2417,17 @@
       state.logs.unshift({ s: state.season, msg });
       if (state.logs.length > 25) state.logs.pop();
       document.getElementById('event-log').innerHTML = state.logs.map(l =>
-        `<div class="px-2 py-1 rounded-lg bg-slate-50 border border-slate-100 text-slate-600 font-medium leading-snug"><b class="text-slate-400 mr-1">S${l.s}</b>${l.msg}</div>`
+        `<div class="px-1.5 py-1 rounded-lg bg-slate-50 border border-slate-100 text-slate-600 font-medium leading-snug"><b class="text-slate-400 mr-1">S${l.s}</b>${l.msg}</div>`
       ).join('');
     }
 
     /* =========================================================================
-       7. 工具切換、圖層切換與「按住拖曳連蓋／連拆」互動
+       7. 工具切換、圖層切換、同格升級與拖曳連蓋防呆系統
        ========================================================================= */
     function switchCat(cat) {
       state.selectedCat = cat;
       ['agri','ind','urb','eco'].forEach(k => {
-        document.getElementById(`cat-${k}`).className = `flex flex-col items-center justify-center py-1 px-0.5 rounded-lg leading-tight cursor-pointer transition ${state.selectedCat === k ? 'bg-emerald-600 text-white shadow' : 'text-slate-600 hover:bg-white'}`;
+        document.getElementById(`cat-${k}`).className = `py-1 rounded-lg cursor-pointer flex flex-col items-center leading-tight gap-0.5 transition ${state.selectedCat === k ? 'bg-emerald-600 text-white shadow' : 'text-slate-600 hover:bg-white'}`;
       });
       renderPalette();
     }
@@ -2253,12 +2436,16 @@
       const list = BUILDING_LIST.filter(b => b.cat === state.selectedCat);
       document.getElementById('build-palette').innerHTML = list.map(b => {
         const active = state.selectedTool === b.id;
+        const capTag = b.maxLevel > 1 ? `<span class="text-[8.5px] font-black px-1 rounded bg-purple-100 text-purple-800">×${b.maxLevel}</span>` : '';
         return `<button onclick="selectTool('${b.id}')" class="text-left p-1.5 rounded-xl border-2 transition cursor-pointer ${active ? 'border-amber-500 bg-amber-50 shadow-sm' : 'border-slate-200 bg-white hover:border-emerald-400'}">
           <div class="flex items-center justify-between gap-1">
-            <span class="font-black text-[11px] text-slate-900 truncate">${b.icon} ${b.name}</span>
-            <span class="text-[9px] font-black px-1 py-0.5 rounded bg-amber-100 text-amber-900 shrink-0">${b.cost}G</span>
+            <span class="font-black text-[11px] text-slate-900 truncate">${b.icon}${b.name}</span>
+            <span class="text-[9.5px] font-black px-1 rounded bg-amber-100 text-amber-900 shrink-0">${b.cost}G</span>
           </div>
-          <div class="text-[9px] font-bold text-slate-500 mt-0.5 truncate">${b.tag}</div>
+          <div class="flex items-center justify-between gap-1 mt-0.5">
+            <span class="text-[9.5px] font-bold text-slate-500 truncate">${b.tag}</span>
+            ${capTag}
+          </div>
         </button>`;
       }).join('');
     }
@@ -2276,11 +2463,15 @@
       const insp = document.getElementById('tool-inspect-btn');
       const demo = document.getElementById('tool-demolish-btn');
       const badge = document.getElementById('active-tool-badge');
-      insp.className = `px-2 py-0.5 rounded-lg border text-[10px] font-black cursor-pointer ${state.selectedTool === 'inspect' ? 'bg-amber-500 text-white border-amber-500' : 'bg-slate-100 text-slate-700 border-slate-200'}`;
+      insp.className = `px-2 py-1 rounded-lg border text-[10px] font-black cursor-pointer shrink-0 ${state.selectedTool === 'inspect' ? 'bg-amber-500 text-white border-amber-500' : 'bg-slate-100 text-slate-700 border-slate-200'}`;
       demo.className = `w-full py-1.5 px-2 rounded-xl border-2 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer transition ${state.selectedTool === 'demolish' ? 'bg-rose-600 text-white border-rose-600 shadow' : 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'}`;
       if (state.selectedTool === 'inspect') badge.textContent = '目前工具：🔍 勘察模式';
-      else if (state.selectedTool === 'demolish') badge.textContent = '目前工具：🪓 拆除模式（可拖曳連拆）';
-      else { const b = BUILDINGS[state.selectedTool]; badge.textContent = `目前工具：${b.icon} ${b.name}（${b.cost}G・可拖曳連蓋）`; }
+      else if (state.selectedTool === 'demolish') badge.textContent = '目前工具：🪓 降級/拆除（每次降1層）';
+      else {
+        const b = BUILDINGS[state.selectedTool];
+        const capInfo = b.maxLevel > 1 ? `・單擊可疊至Lv${b.maxLevel}` : '';
+        badge.textContent = `目前工具：${b.icon} ${b.name}（${b.cost}G${capInfo}）`;
+      }
     }
 
     function setLayer(layer) {
@@ -2293,11 +2484,11 @@
     function updateLayerButtons() {
       document.querySelectorAll('#layer-btns button').forEach(btn => {
         const active = btn.dataset.layer === state.currentLayer;
-        btn.className = `px-2.5 py-1.5 rounded-xl cursor-pointer transition ${active ? 'bg-indigo-600 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
+        btn.className = `px-2.5 py-1 rounded-xl cursor-pointer transition ${active ? 'bg-indigo-600 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
       });
     }
 
-    // 拖曳連蓋／連拆系統（滑鼠 + 觸控）
+    // 拖曳連蓋／連拆與單擊升級系統（滑鼠 + 觸控）
     let lastTouchTime = 0, lastDragSfxTime = 0;
     const dragState = { active:false, visited:new Set(), count:0, goldDelta:0, tool:null, lastWarn:'', singleInfo:null };
 
@@ -2306,11 +2497,23 @@
       const t = state.grid[r][c], tool = state.selectedTool;
       if (tool === 'inspect') { sfx.click(); recalculateAndRender(); return false; }
 
+      // 拆除工具：每次降 1 級並退還該層造價 50%
       if (tool === 'demolish') {
         if (!t.building) { if (!isDrag) showToast('此格沒有可拆除的建築！', 'info'); return false; }
-        const b = BUILDINGS[t.building], refund = Math.floor(b.cost * 0.5);
-        t.building = null; state.gold += refund;
-        dragState.count++; dragState.goldDelta += refund; dragState.singleInfo = { name: b.name, refund };
+        const b = BUILDINGS[t.building];
+        const prevLv = Math.max(1, t.level || 1);
+        const refund = getDemolishRefund(b, prevLv);
+        const dispName = getBuildingDisplayName(b.id, t.terrain);
+        if (prevLv > 1) {
+          t.level = prevLv - 1;
+          dragState.singleInfo = { mode:'downgrade', name: dispName, from: prevLv, to: t.level, refund };
+        } else {
+          t.building = null;
+          t.level = 0;
+          dragState.singleInfo = { mode:'remove', name: dispName, refund };
+        }
+        state.gold += refund;
+        dragState.count++; dragState.goldDelta += refund;
         if (Date.now() - lastDragSfxTime > 85) { sfx.demolish(); lastDragSfxTime = Date.now(); }
         recalculateAndRender();
         return true;
@@ -2318,21 +2521,61 @@
 
       const b = BUILDINGS[tool]; if (!b) return false;
       if (!canBuildOnTerrain(b, t)) {
-        if (b.id === 'aquaculture') dragState.lastWarn = '「魚塭箱網」僅能建於海域、河川、海岸或平原！';
-        else if (b.onlyTerrain && t.terrain !== b.onlyTerrain) dragState.lastWarn = `「${b.name}」僅能建於海岸地帶！`;
-        else dragState.lastWarn = `「${t.terrainName}」無法興建！`;
+        if (!isDrag) {
+          if (b.id === 'aquaculture') dragState.lastWarn = '「魚塭箱網」僅能建於海域、河川、海岸或平原！';
+          else if (b.onlyTerrain && t.terrain !== b.onlyTerrain) dragState.lastWarn = `「${b.name}」僅能建於海岸地帶！`;
+          else dragState.lastWarn = `「${t.terrainName}」無法興建！`;
+        }
         return false;
       }
-      if (t.building) { dragState.lastWarn = '該格已有建築（請先拆除）'; return false; }
+
+      // 已有建築的格子：只有「單擊相同建築」才升級，拖曳滑過一律忽略以防誤耗金幣
+      if (t.building) {
+        if (isDrag) return false;
+        if (t.building === tool) {
+          const curLv = Math.max(1, t.level || 1);
+          if (curLv >= b.maxLevel) {
+            dragState.lastWarn = `「${getBuildingDisplayName(b.id, t.terrain)}」已達上限 Lv${b.maxLevel}！`;
+            return false;
+          }
+          const nextLv = curLv + 1;
+          const upCost = getUpgradeCost(b, nextLv);
+          if (state.gold < upCost) {
+            dragState.lastWarn = `升級至 Lv${nextLv} 需 ${upCost}G，金幣不足！`;
+            return false;
+          }
+          t.level = nextLv;
+          state.gold -= upCost;
+          dragState.count++; dragState.goldDelta -= upCost;
+          // 單擊升級成功後立即關閉本次拖曳狀態，避免手滑順便連蓋旁邊空地
+          dragState.active = false;
+          sfx.upgrade();
+          recalculateAndRender();
+          const el = document.getElementById(`cell-${r}-${c}`);
+          if (el) { el.classList.add('build-pop'); setTimeout(() => el.classList.remove('build-pop'), 240); }
+          const info = state.lastEval.cellInfo[r][c];
+          showToast(
+            info.warnings.length
+              ? `⬆️ 升至 Lv${nextLv}（-${upCost}G），注意：${info.warnings[0]}`
+              : `⬆️ 「${getBuildingDisplayName(b.id, t.terrain)}」升至 Lv${nextLv}（-${upCost}G）｜淨收 ${info.net>=0?'+':''}${info.net}G`,
+            info.warnings.length ? 'warn' : 'success'
+          );
+          return true;
+        }
+        dragState.lastWarn = '該格已有其他建築（請先拆除，或選用相同建築升級）';
+        return false;
+      }
+
+      // 空地新建 Lv1
       if (state.gold < b.cost) { dragState.lastWarn = `金幣不足（需 ${b.cost}G）！`; return false; }
 
-      t.building = tool; state.gold -= b.cost;
+      t.building = tool; t.level = 1; state.gold -= b.cost;
       dragState.count++; dragState.goldDelta -= b.cost;
       if (Date.now() - lastDragSfxTime > 85) { sfx.build(); lastDragSfxTime = Date.now(); }
       recalculateAndRender();
       const el = document.getElementById(`cell-${r}-${c}`);
       if (el) { el.classList.add('build-pop'); setTimeout(() => el.classList.remove('build-pop'), 240); }
-      dragState.singleInfo = { name: getBuildingDisplayName(b.id, t.terrain), info: state.lastEval.cellInfo[r][c] };
+      dragState.singleInfo = { mode:'build', name: getBuildingDisplayName(b.id, t.terrain), info: state.lastEval.cellInfo[r][c] };
       return true;
     }
 
@@ -2354,21 +2597,32 @@
     }
 
     function endDrag() {
-      if (!dragState.active) return;
+      if (!dragState.active) {
+        if (dragState.lastWarn && dragState.count === 0) {
+          sfx.warn(); showToast(dragState.lastWarn, 'warn');
+          dragState.lastWarn = '';
+        }
+        return;
+      }
       dragState.active = false;
       if (dragState.count > 1) {
-        if (dragState.tool === 'demolish') showToast(`🪓 連續拆除 ${dragState.count} 處建築（退回 +${dragState.goldDelta}G）`, 'info');
+        if (dragState.tool === 'demolish') showToast(`🪓 連續降級／拆除 ${dragState.count} 處（退回 +${dragState.goldDelta}G）`, 'info');
         else { const b = BUILDINGS[dragState.tool]; showToast(`${b.icon} 連續興建 ${dragState.count} 座「${b.name}」（${dragState.goldDelta}G）`, 'success'); }
       } else if (dragState.count === 1 && dragState.singleInfo) {
-        if (dragState.tool === 'demolish') showToast(`已拆除「${dragState.singleInfo.name}」退回 +${dragState.singleInfo.refund}G`, 'info');
-        else {
-          const { name, info } = dragState.singleInfo;
-          showToast(info.warnings.length ? `已建「${name}」，注意：${info.warnings[0]}` : `成功興建「${name}」，預估淨收 ${info.net>=0?'+':''}${info.net}G`, info.warnings.length ? 'warn' : 'success');
+        const si = dragState.singleInfo;
+        if (si.mode === 'downgrade') showToast(`已將「${si.name}」降至 Lv${si.to}，退回 +${si.refund}G`, 'info');
+        else if (si.mode === 'remove') showToast(`已拆除「${si.name}」退回 +${si.refund}G`, 'info');
+        else if (si.mode === 'build') {
+          showToast(
+            si.info.warnings.length ? `已建「${si.name}」，注意：${si.info.warnings[0]}` : `成功興建「${si.name}」，預估淨收 ${si.info.net>=0?'+':''}${si.info.net}G`,
+            si.info.warnings.length ? 'warn' : 'success'
+          );
         }
       } else if (dragState.lastWarn) {
         sfx.warn(); showToast(dragState.lastWarn, 'warn');
       }
       dragState.visited.clear();
+      dragState.lastWarn = '';
     }
 
     function onCellMouseDown(e, r, c) {
@@ -2391,7 +2645,7 @@
       const ev = evaluateWorld();
       state.gold = Math.max(0, state.gold + ev.netIncome);
       state.history.push({ season: state.season, net: ev.netIncome, eco: ev.ecoScore, happy: ev.happiness, score: ev.totalScore });
-      addLog(`📊 第 ${state.season} 季結算：淨收 ${ev.netIncome >= 0 ? '+' : ''}${ev.netIncome}G｜永續 ${ev.ecoScore}｜幸福 ${ev.happiness}`);
+      addLog(`📊 S${state.season} 結算：淨收 ${ev.netIncome >= 0 ? '+' : ''}${ev.netIncome}G｜永續 ${ev.ecoScore}｜幸福 ${ev.happiness}`);
       sfx.season();
       state.tempMod = 0; state.rainMod = 0;
 
@@ -2417,8 +2671,8 @@
           id:'smog', icon:'💨', title:'下風處居民空汙陳情',
           desc:'住宅區居民抗議工廠廢氣隨盛行風吹入，要求領主緊急處置！',
           choices:[
-            { label:'發放醫療補貼並加裝濾網（-120G，維持口碑）', fn:() => { state.gold = Math.max(0, state.gold - 120); addLog('🩺 撥款 -120G 處理空汙陳情，平息民怨。'); } },
-            { label:'暫緩處置，優先拚經濟（獲得廠商稅金 +80G，下季增產但永續承壓）', fn:() => { state.gold += 80; addLog('🏭 收取廠商稅金 +80G，但居民仍盼盡速改善空汙。'); } }
+            { label:'發放醫療補貼並加裝濾網（-120G，維持口碑）', fn:() => { state.gold = Math.max(0, state.gold - 120); addLog('🩺 撥款 -120G 處理空汙陳情。'); } },
+            { label:'暫緩處置，優先拚經濟（獲得廠商稅金 +80G）', fn:() => { state.gold += 80; addLog('🏭 收取廠商稅金 +80G，但民怨仍存。'); } }
           ]
         });
       }
@@ -2428,7 +2682,7 @@
           desc:'多座海港組成的跨海海運網吸引外海商船隊靠泊，商會提議簽署貿易協定！',
           choices:[
             { label:'開放免稅轉運（立即獲權利金 +160G）', fn:() => { state.gold += 160; addLog('⚓ 跨海商會進駐，金庫 +160G！'); } },
-            { label:'共同投資智慧港務科技（-80G，科技園區永久 +15%）', fn:() => { state.gold = Math.max(0, state.gold - 80); state.techBoost += 0.15; addLog('💎 投資港務研發，科技園區收益 +15%！'); } }
+            { label:'共同投資智慧港務科技（-80G，科技園區永久 +15%）', fn:() => { state.gold = Math.max(0, state.gold - 80); state.techBoost += 0.15; addLog('💎 投資港務研發，科技收益 +15%！'); } }
           ]
         });
       }
@@ -2437,8 +2691,8 @@
           id:'drought', icon:'☀️', title:'異常乾旱與熱浪來襲',
           desc:'氣象精靈預警本季降水銳減且高溫攀升，農田面臨枯萎風險。',
           choices:[
-            { label:'啟用緊急節水配給（-90G，免除乾旱減產）', fn:() => { state.gold = Math.max(0, state.gold - 90); addLog('💧 啟用節水調度 (-90G)，穩住本季收成。'); } },
-            { label:'順其自然節省經費（本季氣溫 +3°C、雨量 -220mm）', fn:() => { state.tempMod = 3; state.rainMod = -220; addLog('☀️ 遭遇熱浪乾旱，本季局部農產受挫！'); } }
+            { label:'啟用緊急節水配給（-90G，免除乾旱減產）', fn:() => { state.gold = Math.max(0, state.gold - 90); addLog('💧 啟用節水調度 (-90G)。'); } },
+            { label:'順其自然節省經費（本季氣溫 +3°C、雨量 -220mm）', fn:() => { state.tempMod = 3; state.rainMod = -220; addLog('☀️ 遭遇熱浪乾旱，本季農產受挫！'); } }
           ]
         });
       }
@@ -2447,8 +2701,8 @@
           id:'caravan', icon:'🐫', title:'異國商隊與技術學者來訪',
           desc:'來自遠方大陸的商隊與皇家學者團抵達領地，帶來資金與農業技術交流機會。',
           choices:[
-            { label:'舉辦領地博覽會促銷（金庫 +130G）', fn:() => { state.gold += 130; addLog('🎉 領地博覽會大獲成功，收入 +130G！'); } },
-            { label:'資助學者設立獎學金（-70G，科技園區永久 +20%）', fn:() => { state.gold = Math.max(0, state.gold - 70); state.techBoost += 0.2; addLog('🏛️ 學者合作計畫啟動，科技園區收益 +20%！'); } }
+            { label:'舉辦領地博覽會促銷（金庫 +130G）', fn:() => { state.gold += 130; addLog('🎉 領地博覽會成功，+130G！'); } },
+            { label:'資助學者設立獎學金（-70G，科技園區永久 +20%）', fn:() => { state.gold = Math.max(0, state.gold - 70); state.techBoost += 0.2; addLog('🏛️ 學者合作計畫啟動，科技 +20%！'); } }
           ]
         });
       }
@@ -2513,7 +2767,7 @@
 
       document.getElementById('end-reflection').innerHTML = `
         <div class="font-black">📝 課後地理反思提問（已自動附於匯出報告）：</div>
-        <div>1. 在「${sc.name}」的「${sc.shapeLabel}」輪廓與「${sc.climate}」下，哪一項自然條件最限制你的產業佈局？</div>
+        <div>1. 在「${sc.name}」的「${sc.shapeLabel}」輪廓與「${sc.climate}」下，你是如何兼顧橫向開拓與「同格疊加集約化」發展的？</div>
         <div>2. 你是如何透過邱念圈、韋伯區位論或跨海／邊境商站來降低運費並避開鄰避效應的？</div>`;
 
       document.getElementById('ending-modal').classList.remove('hidden');
@@ -2535,8 +2789,8 @@
         `空間診斷：上風空汙 ${ev.upwindAirIssues} 處｜下游水汙 ${ev.downstreamWaterIssues} 處｜不適地作物 ${ev.wrongCropIssues} 處`,
         '',
         '【課後地理反思題】',
-        `1. 在「${sc.name}」的不規則地形與「${sc.climate}」下，你做了哪些因地制宜的決策？`,
-        '2. 若要再挑戰一次相同種子碼，你會如何調整重工業、農田與住宅的相對空間位置？'
+        `1. 在「${sc.name}」的不規則地形與「${sc.climate}」下，你做了哪些因地制宜與集約化（同格疊加）決策？`,
+        '2. 若要再挑戰一次相同種子碼，你會如何調整重工業、農田與高密度住宅區的相對空間位置？'
       ];
       const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -2565,7 +2819,7 @@
     function syncSeedPrefix() {
       const sz = document.getElementById('size-select').value;
       const inp = document.getElementById('seed-input');
-      const cur = inp.value.trim().toUpperCase().replace(/^(5|8|10|12)-/, '') || randomSeedCore();
+      const cur = inp.value.trim().toUpperCase().replace(/^(5|6|8|10|12)-/, '') || randomSeedCore();
       inp.value = sz === 'random' ? cur : `${sz}-${cur}`;
     }
 
@@ -2590,110 +2844,122 @@
     }
 
     function renderCountryGrid() {
-      const q = (document.getElementById('country-search')?.value || '').trim().toLowerCase();
-      const filtered = WORLD_100.filter(c => {
+      const q = (document.getElementById('country-search').value || '').trim().toLowerCase();
+      const filtered = WORLD_100.map((c, idx) => ({ c, idx })).filter(({ c }) => {
         if (selectedRegionFilter !== '全部' && c[2] !== selectedRegionFilter) return false;
         if (!q) return true;
-        const sLabel = SHAPE_MASKS[c[3]]?.label || '';
-        return (c[0] + c[2] + c[4] + sLabel).toLowerCase().includes(q);
+        const mLabel = (SHAPE_MASKS[c[3]]?.label || '').toLowerCase();
+        return c[0].toLowerCase().includes(q) || c[2].toLowerCase().includes(q) || c[4].toLowerCase().includes(q) || mLabel.includes(q);
       });
+
       const el = document.getElementById('country-grid');
-      if (!filtered.length) { el.innerHTML = `<div class="col-span-full py-8 text-center text-xs text-slate-400 font-bold">查無符合條件的國家</div>`; return; }
-      el.innerHTML = filtered.map(c => {
-        const idx = WORLD_100.indexOf(c);
-        const sObj = SHAPE_MASKS[c[3]];
-        const kindBadge = sObj?.kind === 'archipelago' ? '🏝️ 群島' : sObj?.kind === 'inland' ? '🏔️ 內陸' : sObj?.kind === 'narrow' ? '📏 狹長' : sObj?.kind === 'peninsula' ? '🥾 半島' : '🗺️ 大陸';
-        return `<button type="button" onclick="startWorldCountry(${idx})" class="text-left p-2.5 rounded-xl border-2 border-slate-200 bg-white hover:border-emerald-500 hover:bg-emerald-50/40 hover:shadow transition cursor-pointer flex flex-col gap-1">
+      if (!filtered.length) {
+        el.innerHTML = `<div class="col-span-full text-center text-xs font-bold text-slate-400 py-8">找不到符合「${q}」的國家。</div>`;
+        return;
+      }
+      el.innerHTML = filtered.map(({ c, idx }) => {
+        const sh = SHAPE_MASKS[c[3]];
+        const typeBadge = sh?.kind === 'archipelago' ? 'bg-sky-100 text-sky-800' : sh?.kind === 'inland' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800';
+        return `<button type="button" onclick="startWorldCountry(${idx})" class="text-left p-2.5 rounded-2xl border-2 border-slate-200 bg-white hover:border-emerald-500 hover:bg-emerald-50/40 transition cursor-pointer space-y-1">
           <div class="flex items-center justify-between gap-1">
             <span class="font-black text-xs text-slate-900 truncate">${c[1]} ${c[0]}</span>
-            <span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${kindBadge}</span>
+            <span class="text-[9px] font-black px-1.5 py-0.5 rounded-full ${typeBadge} shrink-0">${sh?.kind === 'archipelago' ? '群島' : sh?.kind === 'inland' ? '內陸' : '臨海'}</span>
           </div>
-          <div class="text-[10px] font-bold text-emerald-700 truncate">${c[4]}</div>
-          <div class="text-[9px] font-bold text-slate-400 truncate">${sObj?.label || ''}｜夏${c[6]}°/冬${c[7]}°</div>
+          <div class="text-[10px] font-bold text-slate-500 truncate">${c[4]}</div>
+          <div class="text-[9px] font-bold text-slate-400 truncate">${sh?.label || ''}・雨${c[8]}mm</div>
         </button>`;
       }).join('');
     }
 
-    function openScenarioModal() {
+    function renderClassicCards() {
       document.getElementById('scenario-cards').innerHTML = Object.values(CLASSIC_SCENARIOS).map(sc => `
-        <button onclick="loadClassicScenario('${sc.id}')" class="text-left p-3.5 rounded-2xl border-2 border-amber-200 bg-white hover:border-emerald-500 hover:shadow-md transition cursor-pointer flex flex-col gap-1.5">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="w-10 h-10 rounded-xl bg-amber-100 border border-amber-200 flex items-center justify-center text-xl shrink-0">${sc.icon}</span>
-              <div><h3 class="font-black text-sm text-slate-900">${sc.name}</h3><p class="text-[11px] font-bold text-emerald-700">${sc.climate}（8×8）</p></div>
-            </div>
-            <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">開始 ➔</span>
+        <button type="button" onclick="loadClassicScenario('${sc.id}')" class="text-left p-4 rounded-2xl border-2 border-amber-200 bg-amber-50/40 hover:border-emerald-500 hover:bg-emerald-50/40 transition cursor-pointer space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-black text-sm text-slate-900">${sc.icon} ${sc.name}</span>
+            <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-white border border-amber-300 text-amber-900">8×8・12季</span>
           </div>
-          <p class="text-[10px] text-rose-700 font-bold leading-snug">⚠️ ${sc.trapDesc}</p>
+          <div class="text-[11px] font-black text-emerald-700">${sc.climate}（${sc.rainType}・夏${sc.summerTemp}°C・雨${sc.annualRain}mm）</div>
+          <p class="text-[11px] font-medium text-slate-600 leading-snug">${sc.trapDesc}</p>
         </button>`).join('');
-      renderRegionButtons();
-      renderCountryGrid();
-      switchModalTab(modalTab);
-      onClimateModeChange();
-      document.getElementById('close-scenario-btn').classList.toggle('hidden', !state.scenario);
-      document.getElementById('ending-modal').classList.add('hidden');
-      document.getElementById('ending-modal').classList.remove('flex');
-      document.getElementById('scenario-modal').classList.remove('hidden');
-      document.getElementById('scenario-modal').classList.add('flex');
     }
 
-    function closeScenarioModal() {
-      if (!state.scenario) return;
-      document.getElementById('scenario-modal').classList.add('hidden');
-      document.getElementById('scenario-modal').classList.remove('flex');
-    }
-    function openHelpModal() { document.getElementById('help-modal').classList.remove('hidden'); document.getElementById('help-modal').classList.add('flex'); }
-    function closeHelpModal() { document.getElementById('help-modal').classList.add('hidden'); document.getElementById('help-modal').classList.remove('flex'); }
-
-    function loadClassicScenario(id) {
-      const sc = CLASSIC_SCENARIOS[id];
-      if (!sc) return;
-      initFromScenario(sc, false);
-      showToast(`🏰 已載入經典劇本「${sc.name}」！`, 'success');
+    function getSharedGenOptions() {
+      return {
+        sizeOpt: document.getElementById('size-select').value,
+        seedCode: document.getElementById('seed-input').value.trim().toUpperCase(),
+        climateMode: document.getElementById('climate-mode-select').value,
+        customClimateKey: document.getElementById('custom-climate-select').value,
+        blind: document.getElementById('blind-mode-check').checked
+      };
     }
 
     function startWorldCountry(idx) {
       const country = WORLD_100[idx];
       if (!country) return;
-      const sizeOpt = document.getElementById('size-select').value;
-      const seed = document.getElementById('seed-input').value.trim().toUpperCase();
-      const climateMode = document.getElementById('climate-mode-select').value;
-      const customClimateKey = document.getElementById('custom-climate-select').value;
-      const blind = document.getElementById('blind-mode-check').checked;
-      const sc = buildProceduralMap({ seedCode: seed, sizeOpt, country, climateMode, customClimateKey });
-      if (!sc) { showToast('生成失敗，請按 🔄 換一組種子再試！', 'warn'); return; }
-      document.getElementById('seed-input').value = sc.seedCode;
-      initFromScenario(sc, blind);
-      const seaTip = sc.isArchipelago ? '（跨海雙港海運已連線！）' : '';
-      showToast(`${blind ? '❓ 神秘領地' : `${country[1]} ${country[0]}`}（${sc.gridSize}×${sc.gridSize}）${seaTip}`, 'success');
+      const opt = getSharedGenOptions();
+      const sc = buildProceduralMap({
+        country, sizeOpt: opt.sizeOpt, seedCode: opt.seedCode,
+        climateMode: opt.climateMode, customClimateKey: opt.customClimateKey
+      });
+      if (!sc) { showToast('生成失敗，請重試一次或更換種子碼！', 'warn'); return; }
+      initFromScenario(sc, opt.blind);
+      showToast(`🌍 已載入「${opt.blind ? '神秘未知領地' : sc.name}」（${sc.gridSize}×${sc.gridSize}）`, 'success');
     }
 
     function startRandomCountryGame() {
-      startWorldCountry(Math.floor(Math.random() * WORLD_100.length));
+      const idx = Math.floor(Math.random() * WORLD_100.length);
+      randomizeSeedInput();
+      startWorldCountry(idx);
     }
 
     function startRandomGame() {
-      const sizeOpt = document.getElementById('size-select').value;
-      const seed = document.getElementById('seed-input').value.trim().toUpperCase();
-      const difficulty = document.getElementById('difficulty-select').value;
-      const climateMode = document.getElementById('climate-mode-select').value;
-      const customClimateKey = document.getElementById('custom-climate-select').value;
+      const opt = getSharedGenOptions();
       const forcedTemplate = document.getElementById('template-select').value;
-      const blind = document.getElementById('blind-mode-check').checked;
-      const sc = buildProceduralMap({ seedCode: seed, sizeOpt, difficulty, climateMode, customClimateKey, forcedTemplate });
-      if (!sc) { showToast('生成失敗，請換一組種子再試！', 'warn'); return; }
-      document.getElementById('seed-input').value = sc.seedCode;
-      initFromScenario(sc, blind);
-      showToast(`🎲 已生成 ${sc.gridSize}×${sc.gridSize} 未知領地（${sc.seedCode}）！`, 'success');
+      const difficulty = document.getElementById('difficulty-select').value;
+      const sc = buildProceduralMap({
+        sizeOpt: opt.sizeOpt, seedCode: opt.seedCode, forcedTemplate, difficulty,
+        climateMode: opt.climateMode === 'custom' ? 'custom' : 'random',
+        customClimateKey: opt.customClimateKey
+      });
+      if (!sc) { showToast('生成失敗，請更換種子碼再試！', 'warn'); return; }
+      initFromScenario(sc, opt.blind);
+      showToast(`🎲 已生成未知領地 ${sc.seedCode}（${sc.gridSize}×${sc.gridSize}）`, 'success');
+    }
+
+    function loadClassicScenario(id) {
+      const sc = CLASSIC_SCENARIOS[id];
+      if (!sc) return;
+      initFromScenario(sc, false);
+      showToast(`🏰 已進入經典劇本「${sc.name}」！`, 'success');
+    }
+
+    function openScenarioModal() {
+      document.getElementById('ending-modal').classList.add('hidden');
+      document.getElementById('ending-modal').classList.remove('flex');
+      document.getElementById('scenario-modal').classList.remove('hidden');
+      document.getElementById('scenario-modal').classList.add('flex');
+    }
+    function closeScenarioModal() {
+      document.getElementById('scenario-modal').classList.add('hidden');
+      document.getElementById('scenario-modal').classList.remove('flex');
+    }
+    function openHelpModal() {
+      document.getElementById('help-modal').classList.remove('hidden');
+      document.getElementById('help-modal').classList.add('flex');
+    }
+    function closeHelpModal() {
+      document.getElementById('help-modal').classList.add('hidden');
+      document.getElementById('help-modal').classList.remove('flex');
     }
 
     let toastTimer = null;
     function showToast(msg, type = 'info') {
-      const box = document.getElementById('toast-box'), inner = document.getElementById('toast-inner');
+      const box = document.getElementById('toast-box');
+      const inner = document.getElementById('toast-inner');
       const styles = {
         success: 'bg-emerald-700 text-white border-emerald-500',
-        warn: 'bg-amber-500 text-slate-950 border-amber-300',
-        info: 'bg-slate-800 text-white border-slate-600'
+        warn:    'bg-amber-500 text-slate-950 border-amber-300',
+        info:    'bg-slate-800 text-white border-slate-600'
       };
       inner.className = `px-4 py-2.5 rounded-2xl shadow-xl font-black text-xs sm:text-sm border ${styles[type] || styles.info}`;
       inner.textContent = msg;
@@ -2703,39 +2969,56 @@
     }
 
     /* =========================================================================
-       10. 啟動與全域事件綁定（拖曳、鍵盤快捷鍵、縮放重繪）
+       10. 全域事件監聽、觸控拖曳支援與初始化啟動
        ========================================================================= */
-    window.addEventListener('mouseup', endDrag);
-    window.addEventListener('resize', () => { if (state.lastEval) renderShippingLanes(state.lastEval); });
+    window.addEventListener('mouseup', () => endDrag());
+    window.addEventListener('resize', () => {
+      if (state.lastEval) requestAnimationFrame(() => renderShippingLanes(state.lastEval));
+    });
     window.addEventListener('keydown', e => {
-      if (['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName)) return;
-      const map = { '1':'default', '2':'climate', '3':'flow', '4':'transport', '5':'pollution' };
-      if (map[e.key]) setLayer(map[e.key]);
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      const mapKeys = { '1':'default', '2':'climate', '3':'flow', '4':'transport', '5':'pollution' };
+      if (mapKeys[e.key]) setLayer(mapKeys[e.key]);
+      if (e.key === 'Escape') { closeHelpModal(); closeScenarioModal(); }
     });
 
-    window.addEventListener('DOMContentLoaded', () => {
+    function initTouchSupport() {
       const gridEl = document.getElementById('map-grid');
-      if (gridEl) {
-        gridEl.addEventListener('touchstart', e => {
-          lastTouchTime = Date.now();
-          const cell = e.target.closest('.tile-cell');
-          if (!cell) return;
-          if (state.selectedTool !== 'inspect') e.preventDefault();
-          startDragAt(Number(cell.dataset.r), Number(cell.dataset.c));
-        }, { passive: false });
-        gridEl.addEventListener('touchmove', e => {
-          if (!dragState.active || !e.touches.length) return;
-          e.preventDefault();
-          const touch = e.touches[0];
-          const el = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('.tile-cell');
-          if (el) continueDragAt(Number(el.dataset.r), Number(el.dataset.c));
-        }, { passive: false });
-        gridEl.addEventListener('touchend', endDrag);
-        gridEl.addEventListener('touchcancel', endDrag);
+      if (!gridEl) return;
+      gridEl.addEventListener('touchstart', e => {
+        if (state.selectedTool === 'inspect') return;
+        lastTouchTime = Date.now();
+        const touch = e.touches[0];
+        const cell = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('.tile-cell');
+        if (cell) { e.preventDefault(); startDragAt(Number(cell.dataset.r), Number(cell.dataset.c)); }
+      }, { passive: false });
+      gridEl.addEventListener('touchmove', e => {
+        if (!dragState.active) return;
+        lastTouchTime = Date.now();
+        e.preventDefault();
+        const touch = e.touches[0];
+        const cell = document.elementFromPoint(touch.clientX, touch.clientY)?.closest('.tile-cell');
+        if (cell) continueDragAt(Number(cell.dataset.r), Number(cell.dataset.c));
+      }, { passive: false });
+      gridEl.addEventListener('touchend', () => { lastTouchTime = Date.now(); endDrag(); });
+      gridEl.addEventListener('touchcancel', () => { lastTouchTime = Date.now(); endDrag(); });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        initTouchSupport();
+        switchCat('agri');
+        renderRegionButtons();
+        renderCountryGrid();
+        renderClassicCards();
+        switchModalTab('world');
+        // 預先載入經典地圖作為背景，並開啟領地選擇彈窗
+        initFromScenario(CLASSIC_SCENARIOS.oceanic, false);
+        openScenarioModal();
+      } catch (err) {
+        console.error('初始化失敗:', err);
+        showToast('初始化時發生錯誤，請重新整理頁面。', 'warn');
       }
-      switchCat('agri');
-      initFromScenario(CLASSIC_SCENARIOS.oceanic, false);
-      openScenarioModal();
     });
   </script>
 </body>
