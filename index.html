@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>異世界領主：地理開拓日誌｜100國輪廓×GIS規劃</title>
+  <title>異世界領主：地理開拓日誌（含故事模式）｜100國輪廓×多尺寸×GIS規劃</title>
   <!-- 載入 Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- 載入 Inter 與繁體中文 Noto Sans TC 字型 -->
@@ -161,6 +161,7 @@
       <!-- 系統操作按鈕 -->
       <div class="flex items-center gap-1">
         <button onclick="toggleSound()" id="sound-btn" class="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black cursor-pointer" title="切換音效">🔊</button>
+        <button id="story-header-btn" type="button" onclick="openStoryHub()" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black shadow cursor-pointer">📖 故事模式</button>
         <button onclick="openHelpModal()" class="px-2 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 text-[11px] font-black cursor-pointer">📘 說明</button>
         <button onclick="openScenarioModal()" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black shadow cursor-pointer">🌍 切換領地</button>
       </div>
@@ -294,6 +295,7 @@
             🌍 全球 100 國真實輪廓 × 6×6～12×12 多尺寸 × 跨海海運連線
           </div>
           <h2 class="text-xl sm:text-2xl font-black text-slate-900">選擇您的受封領地</h2>
+          <button type="button" onclick="openStoryHub()" class="mt-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-white text-xs font-black shadow cursor-pointer">📖 進入故事模式（6 道關卡：6×6 → 12×12）</button>
         </div>
         <button type="button" onclick="closeScenarioModal()" id="close-scenario-btn" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black cursor-pointer">關閉 ✕</button>
       </div>
@@ -3021,5 +3023,317 @@
       }
     });
   </script>
+<script>
+/* =========================================================================
+   📖 故事模式模組：六道關卡（6×6 → 12×12）
+   不改動原遊戲規則，只在開局、每季結算、結局三個節點掛鉤。
+   想調整難度：直接改下方 STORY 陣列中各關的 goals（tar 為目標值）。
+   ========================================================================= */
+const STORY_SAVE_KEY = 'gis_story_progress_v1';
+const story = { active: null, starting: false, unlockAll: false, cleared: {} };
+try { Object.assign(story.cleared, JSON.parse(localStorage.getItem(STORY_SAVE_KEY) || '{}')); } catch (e) {}
+function storySave() { try { localStorage.setItem(STORY_SAVE_KEY, JSON.stringify(story.cleared)); } catch (e) {} }
+
+/* ---- 統計小工具 ---- */
+const sAll = () => state.grid.flat();
+const sCnt = id => sAll().filter(t => t.building === id).length;
+const sLv = id => sAll().filter(t => t.building === id).reduce((s, t) => s + Math.max(1, t.level || 1), 0);
+const sMaxLv = id => sAll().filter(t => t.building === id).reduce((m, t) => Math.max(m, t.level || 1), 0);
+const sCat = cat => sAll().filter(t => t.building && BUILDINGS[t.building].cat === cat).length;
+const sEv = () => state.lastEval || {};
+
+/* ---- 六道關卡 ----
+   cur：目前數值　tar：目標　le:true 代表「越低越好」（≤目標才算達成） */
+const STORY = [
+  {
+    size: '6', seed: 'STORY1', tpl: 'any', diff: 'standard', icon: '🏕️', name: '初臨荒原', tag: '基本建設',
+    learn: '平原、河流與道路的基本區位',
+    intro: [
+      '皇室的馬車在一片荒原前停下。你被冊封為這片 6×6 小領地的新領主。',
+      '精靈吉歐從你肩膀探出頭：「領主大人！先別急著蓋工廠。居民要吃飯，吃飯要有田，田要靠水，物資要靠路——先把這四件事做好吧！」',
+      '先看看地形與河川，再把田、屋、路串成一個會呼吸的小村落。'
+    ],
+    outro: '炊煙從屋頂升起，孩子們在田埂上奔跑。吉歐激動地繞著你飛：「這片荒原有名字了——它叫『家』！」',
+    goals: [
+      { t: '農業設施（田／牧場／魚塭）', cur: () => sCat('agri'), tar: 3 },
+      { t: '領民住宅', cur: () => sCnt('house'), tar: 2 },
+      { t: '聯外大道', cur: () => sCnt('road'), tar: 2 },
+      { t: '糧食自給率 %', cur: () => sEv().foodRatio || 0, tar: 100 },
+      { t: '每季淨收（G）', cur: () => sEv().netIncome || 0, tar: 40 }
+    ]
+  },
+  {
+    size: '8', seed: 'STORY2', tpl: 'peninsula', diff: 'standard', icon: '🏪', name: '市集的第一聲吆喝', tag: '聚落與商業',
+    learn: '邱念圈：市集與農業的距離',
+    intro: [
+      '半島上的村落擴大了。商人們聽說這裡糧食充足，帶著貨物陸續湧入。',
+      '吉歐翻開筆記：「大人，邱念說過——越靠近市場的地方，越適合種容易腐壞、運費高的作物。市集放在哪，決定整片土地怎麼用！」',
+      '這一關要把「生產、加工、販售、居住」串成一條完整的產業鏈。'
+    ],
+    outro: '市集裡人聲鼎沸，麵包香飄過半個半島。遠方的港口傳來消息：有人想和你做更大的買賣……',
+    goals: [
+      { t: '商業市集', cur: () => sCnt('market'), tar: 1 },
+      { t: '農產加工廠', cur: () => sCnt('food_mill'), tar: 1 },
+      { t: '住宅總等級', cur: () => sLv('house'), tar: 5 },
+      { t: '居民幸福度', cur: () => sEv().happiness || 0, tar: 70 },
+      { t: '每季淨收（G）', cur: () => sEv().netIncome || 0, tar: 120 }
+    ]
+  },
+  {
+    size: '8', seed: 'STORY3', tpl: 'any', diff: 'standard', icon: '🏭', name: '煙囪與綠蔭', tag: '工業與環境',
+    learn: '盛行風與河流下游：工業區位與公害',
+    intro: [
+      '礦脈被發現了！鋼鐵重化可以讓領地財富翻倍，但居民開始擔心天空與河水。',
+      '吉歐拿出風向圖與水流圖：「記住，煙往下風處跑，汙水往下游流。工廠要蓋在住宅的『下風處』、河流的『下游』之外！」',
+      '這一關要證明：發展工業與守護環境，並不是二選一。'
+    ],
+    outro: '煙囪依舊冒著煙，風卻把它吹向無人的山丘。河水清澈，居民笑著說：「領主大人真懂風和水。」',
+    goals: [
+      { t: '鋼鐵重化廠', cur: () => sCnt('heavy'), tar: 1 },
+      { t: '森林公園', cur: () => sCnt('park'), tar: 2 },
+      { t: '上風空汙問題（需為 0）', cur: () => sEv().upwindAirIssues || 0, tar: 0, le: true },
+      { t: '下游水汙問題（需為 0）', cur: () => sEv().downstreamWaterIssues || 0, tar: 0, le: true },
+      { t: '環境永續分數', cur: () => sEv().ecoScore || 0, tar: 75 },
+      { t: '每季淨收（G）', cur: () => sEv().netIncome || 0, tar: 180 }
+    ]
+  },
+  {
+    size: '10', seed: 'STORY4', tpl: 'archipelago', diff: 'standard', icon: '⚓', name: '跨海絲路', tag: '海運與科技',
+    learn: '海港節點、跨海運輸與技術核心',
+    intro: [
+      '領地擴張成 10×10，還出現了被海隔開的島嶼。商會代表遞上一張海圖。',
+      '吉歐興奮地說：「兩座以上的港口就能連成航線，島與島之間的運費會大幅下降！另外，魔導科技一定要緊鄰學院才發揮得出來。」',
+      '這一關的重點是『連結』：用海路連起分散的資源，再用學院點亮科技。'
+    ],
+    outro: '帆影點點，航線在海圖上閃閃發亮。學院的鐘聲與港口的汽笛同時響起——新時代到了。',
+    goals: [
+      { t: '海運港口（≥2 才能連線）', cur: () => sCnt('harbor'), tar: 2 },
+      { t: '魔法學院', cur: () => sCnt('academy'), tar: 1 },
+      { t: '魔導科技園區', cur: () => sCnt('tech'), tar: 1 },
+      { t: '糧食自給率 %', cur: () => sEv().foodRatio || 0, tar: 100 },
+      { t: '居民幸福度', cur: () => sEv().happiness || 0, tar: 70 },
+      { t: '每季淨收（G）', cur: () => sEv().netIncome || 0, tar: 300 }
+    ]
+  },
+  {
+    size: '10', seed: 'STORY5', tpl: 'any', diff: 'harsh', icon: '☀️', name: '乾渴的年代', tag: '氣候與水資源',
+    learn: '乾燥氣候、灌溉水源與永續農業',
+    intro: [
+      '這一年，雨季遲遲沒有來。地圖上的這片 10×10 土地氣候嚴苛，田地龜裂，居民抬頭望天。',
+      '吉歐翻開溫雨圖，神情嚴肅：「大人，先看氣候，再決定種什麼。水庫能供水兩格，淨水設施能守住河川，公園能留住人心。」',
+      '這是一場關於『適應自然』的考驗。'
+    ],
+    outro: '雨終於落下，水庫的水面泛起漣漪。長老說：「不是我們戰勝了乾旱，是我們學會了與它共處。」',
+    goals: [
+      { t: '灌溉水庫', cur: () => sCnt('reservoir'), tar: 1 },
+      { t: '淨水處理設施', cur: () => sCnt('water_plant'), tar: 1 },
+      { t: '糧食自給率 %', cur: () => sEv().foodRatio || 0, tar: 120 },
+      { t: '環境永續分數', cur: () => sEv().ecoScore || 0, tar: 75 },
+      { t: '居民幸福度', cur: () => sEv().happiness || 0, tar: 75 },
+      { t: '住宅總等級', cur: () => sLv('house'), tar: 10 },
+      { t: '每季淨收（G）', cur: () => sEv().netIncome || 0, tar: 250 }
+    ]
+  },
+  {
+    size: '12', seed: 'STORY6', tpl: 'any', diff: 'standard', icon: '👑', name: '王國加冕', tag: '終局・特殊條件',
+    learn: '綜合所有區位、環境、運輸與永續概念',
+    intro: [
+      '國王親自來信：「若你能在 12×12 的王畿之地，打造一座經濟、民生、環境三者兼顧的模範之都，便冊封你為『大地理官』。」',
+      '吉歐的聲音難得安靜下來：「大人，這是最後一關。你學過的一切——邱念、韋伯、風向、水流、海運、氣候——都要用上了。」',
+      '特殊條件：王都需有 Lv5 的繁華住宅區、Lv3 的魔導科技，以及 Lv3 的王都大市集。'
+    ],
+    outro: '加冕之日，萬民歡呼。你站在王都最高的塔樓上俯瞰——每一條道路、每一片綠地，都是你親手規劃的。吉歐流著淚說：「恭喜你，大地理官。」',
+    goals: [
+      { t: '住宅最高等級（需達 Lv5）', cur: () => sMaxLv('house'), tar: 5 },
+      { t: '魔導科技最高等級（Lv3）', cur: () => sMaxLv('tech'), tar: 3 },
+      { t: '商業市集最高等級（Lv3）', cur: () => sMaxLv('market'), tar: 3 },
+      { t: '森林公園', cur: () => sCnt('park'), tar: 3 },
+      { t: '上風空汙＋下游水汙問題（需為 0）', cur: () => (sEv().upwindAirIssues || 0) + (sEv().downstreamWaterIssues || 0), tar: 0, le: true },
+      { t: '糧食自給率 %', cur: () => sEv().foodRatio || 0, tar: 130 },
+      { t: '環境永續分數', cur: () => sEv().ecoScore || 0, tar: 80 },
+      { t: '居民幸福度', cur: () => sEv().happiness || 0, tar: 80 },
+      { t: '綜合評分', cur: () => sEv().totalScore || 0, tar: 80 },
+      { t: '每季淨收（G）', cur: () => sEv().netIncome || 0, tar: 450 }
+    ]
+  }
+];
+
+const goalOk = g => g.le ? g.cur() <= g.tar : g.cur() >= g.tar;
+const allGoalsOk = ch => ch.goals.every(goalOk);
+
+/* ---- 介面骨架 ---- */
+(function buildStoryUI() {
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `
+    <div id="story-modal" class="fixed inset-0 z-[60] bg-slate-900/75 backdrop-blur-sm hidden items-center justify-center p-3 overflow-y-auto">
+      <div id="story-modal-body" class="modal-in w-full max-w-lg bg-white rounded-3xl shadow-2xl p-5 space-y-3 my-auto"></div>
+    </div>
+    <div id="story-panel" class="fixed bottom-3 right-3 z-40 w-64 max-w-[calc(100vw-1.5rem)] bg-white/95 backdrop-blur rounded-2xl border-2 border-amber-300 shadow-xl hidden">
+      <button type="button" onclick="storyTogglePanel()" class="w-full flex items-center justify-between px-3 py-2 text-left cursor-pointer">
+        <span id="story-panel-title" class="text-xs font-black text-amber-900"></span><span id="story-panel-caret" class="text-xs">▾</span>
+      </button>
+      <div id="story-panel-body" class="px-3 pb-3 space-y-1.5"></div>
+    </div>`;
+  document.body.appendChild(wrap);
+})();
+
+function storyModal(html) {
+  document.getElementById('story-modal-body').innerHTML = html;
+  const m = document.getElementById('story-modal');
+  m.classList.remove('hidden'); m.classList.add('flex');
+}
+function storyCloseModal() {
+  const m = document.getElementById('story-modal');
+  m.classList.add('hidden'); m.classList.remove('flex');
+}
+function storyTogglePanel() {
+  const b = document.getElementById('story-panel-body');
+  b.classList.toggle('hidden');
+  document.getElementById('story-panel-caret').textContent = b.classList.contains('hidden') ? '▸' : '▾';
+}
+
+const storyUnlocked = i => story.unlockAll || i === 0 || story.cleared[i - 1] != null;
+const starText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+
+/* ---- 關卡選單 ---- */
+function openStoryHub() {
+  const cards = STORY.map((ch, i) => {
+    const ok = storyUnlocked(i), st = story.cleared[i];
+    return `<button type="button" ${ok ? `onclick="startChapter(${i})"` : 'disabled'} class="w-full text-left p-3 rounded-2xl border-2 ${ok ? 'border-amber-300 bg-amber-50 hover:bg-amber-100 cursor-pointer' : 'border-slate-200 bg-slate-100 opacity-60'} flex items-center gap-3">
+      <span class="text-3xl">${ok ? ch.icon : '🔒'}</span>
+      <span class="flex-1 min-w-0">
+        <span class="block text-sm font-black text-slate-900">第 ${i + 1} 關・${ch.name}</span>
+        <span class="block text-[11px] font-bold text-slate-600">${ch.size}×${ch.size}・${ch.tag}｜${ch.learn}</span>
+      </span>
+      <span class="text-sm font-black text-amber-600 whitespace-nowrap">${st != null ? starText(st) : ''}</span>
+    </button>`;
+  }).join('');
+  storyModal(`
+    <div class="text-center"><div class="text-3xl">📖</div><h2 class="text-xl font-black text-slate-900">領主傳記：六道關卡</h2>
+    <p class="text-xs font-bold text-slate-500">從 6×6 的小村落，一路發展到 12×12 的王都</p></div>
+    <div class="space-y-2">${cards}</div>
+    <label class="flex items-center gap-2 text-[11px] font-bold text-slate-600 cursor-pointer"><input type="checkbox" ${story.unlockAll ? 'checked' : ''} onchange="story.unlockAll=this.checked;openStoryHub()"> 🔓 教師模式：解鎖全部關卡</label>
+    <button type="button" onclick="storyCloseModal()" class="w-full py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-xs font-black cursor-pointer">關閉</button>`);
+}
+
+/* ---- 開始關卡 ---- */
+function startChapter(i) {
+  const ch = STORY[i];
+  let sc = null;
+  for (let k = 0; k < 8 && !sc; k++) {
+    sc = buildProceduralMap({
+      sizeOpt: ch.size, seedCode: `${ch.size}-${ch.seed}${k ? k : ''}`,
+      forcedTemplate: ch.tpl, difficulty: ch.diff, climateMode: 'random'
+    });
+  }
+  if (!sc) { showToast('關卡地圖生成失敗，請重試。', 'warn'); return; }
+  story.starting = true;
+  initFromScenario(sc, false);
+  story.starting = false;
+  story.active = i;
+  state.gold += 40 * i; // 後期關卡給予少量起始資金
+  recalculateAndRender();
+  const dlg = ch.intro.map(p => `<p class="text-sm text-slate-700 leading-relaxed">${p}</p>`).join('');
+  const goals = ch.goals.map(g => `<li>${g.t}：${g.le ? '≤' : '≥'} <b>${g.tar}</b></li>`).join('');
+  storyModal(`
+    <div class="text-center"><div class="text-4xl">${ch.icon}</div>
+    <div class="text-[11px] font-black text-amber-600">第 ${i + 1} / 6 關・${ch.size}×${ch.size}・限 ${state.maxSeasons} 季</div>
+    <h2 class="text-xl font-black text-slate-900">${ch.name}</h2></div>
+    <div class="space-y-2">${dlg}</div>
+    <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950">
+      <div class="font-black mb-1">🎯 過關條件（於季末結算時同時達成）</div><ul class="list-disc pl-4 space-y-0.5">${goals}</ul>
+      <div class="mt-1 text-[11px] opacity-80">📚 學習焦點：${ch.learn}${i ? `｜起始資金 +${40 * i}G` : ''}</div>
+    </div>
+    <button type="button" onclick="storyCloseModal()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-sm font-black cursor-pointer">出發，開拓領地！</button>`);
+}
+
+/* ---- 右下角任務面板 ---- */
+function storyUpdatePanel() {
+  const p = document.getElementById('story-panel');
+  if (story.active == null) { p.classList.add('hidden'); return; }
+  const ch = STORY[story.active];
+  p.classList.remove('hidden');
+  const done = ch.goals.filter(goalOk).length;
+  document.getElementById('story-panel-title').textContent = `${ch.icon} 第${story.active + 1}關・${ch.name}（${done}/${ch.goals.length}）`;
+  document.getElementById('story-panel-body').innerHTML =
+    `<div class="text-[10px] font-black text-slate-500">第 ${state.season} / ${state.maxSeasons} 季</div>` +
+    ch.goals.map(g => {
+      const ok = goalOk(g);
+      return `<div class="flex items-start gap-1.5 text-[11px] font-bold ${ok ? 'text-emerald-700' : 'text-slate-700'}">
+        <span>${ok ? '✅' : '⬜'}</span><span class="flex-1">${g.t}</span>
+        <span class="font-black whitespace-nowrap">${g.cur()}/${g.le ? '≤' : ''}${g.tar}</span></div>`;
+    }).join('');
+}
+
+/* ---- 結果畫面 ---- */
+function storyWin(i) {
+  const ch = STORY[i];
+  const ratio = state.season / state.maxSeasons;
+  const stars = ratio <= 0.6 ? 3 : ratio <= 0.85 ? 2 : 1;
+  story.cleared[i] = Math.max(story.cleared[i] || 0, stars);
+  storySave();
+  state.ended = true;
+  const last = i === STORY.length - 1;
+  const allStars = Object.values(story.cleared).reduce((a, b) => a + b, 0);
+  storyModal(`
+    <div class="text-center"><div class="text-5xl">${last ? '👑' : '🎉'}</div>
+    <h2 class="text-xl font-black text-slate-900">${last ? '你成為了大地理官！' : `第 ${i + 1} 關過關！`}</h2>
+    <div class="text-2xl font-black text-amber-500">${starText(stars)}</div>
+    <p class="text-[11px] font-bold text-slate-500">用了 ${state.season} / ${state.maxSeasons} 季（越快越多星）</p></div>
+    <p class="text-sm text-slate-700 leading-relaxed">${ch.outro}</p>
+    ${last ? `<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-950">全部關卡累積 ${allStars} / 18 ★。你已完整走過從小村落到王都的區位規劃旅程！</div>` : ''}
+    <div class="flex gap-2">
+      <button type="button" onclick="openStoryHub()" class="flex-1 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-xs font-black cursor-pointer">關卡選單</button>
+      ${last ? '' : `<button type="button" onclick="startChapter(${i + 1})" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-black cursor-pointer">下一關 ▶</button>`}
+    </div>`);
+  storyUpdatePanel();
+}
+function storyLose(i) {
+  const ch = STORY[i];
+  const miss = ch.goals.filter(g => !goalOk(g)).map(g => `<li>${g.t}：目前 ${g.cur()}，目標 ${g.le ? '≤' : '≥'}${g.tar}</li>`).join('');
+  storyModal(`
+    <div class="text-center"><div class="text-4xl">⏳</div><h2 class="text-xl font-black text-slate-900">季數用盡，尚未達標</h2></div>
+    <p class="text-sm text-slate-700">吉歐拍拍你的肩：「沒關係，每位大領主都失敗過。看看還差什麼，換個布局再試一次吧！」</p>
+    <div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-950"><div class="font-black mb-1">未達成項目</div><ul class="list-disc pl-4 space-y-0.5">${miss}</ul></div>
+    <div class="flex gap-2">
+      <button type="button" onclick="openStoryHub()" class="flex-1 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-xs font-black cursor-pointer">關卡選單</button>
+      <button type="button" onclick="startChapter(${i})" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 text-white text-xs font-black cursor-pointer">🔁 重新挑戰</button>
+    </div>`);
+}
+
+/* ---- 掛鉤原遊戲流程 ---- */
+(function hookGame() {
+  const _advance = advanceSeason, _render = recalculateAndRender, _init = initFromScenario, _ending = openEndingModal;
+  advanceSeason = function () {
+    if (story.active == null || state.ended) return _advance();
+    const i = story.active;
+    _advance();
+    const ch = STORY[i];
+    if (allGoalsOk(ch)) storyWin(i);
+    else if (state.ended) storyLose(i);
+  };
+  recalculateAndRender = function () { _render(); storyUpdatePanel(); };
+  initFromScenario = function (sc, blind) {
+    if (!story.starting) story.active = null; // 從一般模式切換領地時離開故事模式
+    _init(sc, blind);
+    storyUpdatePanel();
+  };
+  openEndingModal = function () { if (story.active == null) _ending(); };
+})();
+
+/* ---- 頂部按鈕 ---- */
+(function addStoryButton() {
+  if (document.getElementById('story-header-btn')) return;
+  const anchor = document.querySelector('button[onclick="openHelpModal()"]');
+  if (!anchor) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black shadow cursor-pointer';
+  btn.textContent = '📖 故事模式';
+  btn.onclick = openStoryHub;
+  anchor.parentNode.insertBefore(btn, anchor);
+})();
+
+</script>
 </body>
 </html>
