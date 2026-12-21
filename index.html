@@ -28,12 +28,12 @@
     }
     @media (min-width: 1024px) {
       .game-layout {
-        grid-template-columns: 192px minmax(0, 1fr) 206px;
+        grid-template-columns: 158px 184px minmax(0, 1fr) 198px;
       }
     }
     @media (min-width: 1280px) {
       .game-layout {
-        grid-template-columns: 206px minmax(0, 1fr) 224px;
+        grid-template-columns: 174px 198px minmax(0, 1fr) 214px;
       }
     }
 
@@ -160,6 +160,7 @@
 
       <!-- 系統操作按鈕 -->
       <div class="flex items-center gap-1">
+        <div id="player-top-status" class="px-2 py-1 rounded-xl bg-violet-50 border border-violet-200 text-violet-900 text-[10px] font-black leading-tight" title="玩家等級與累積遊戲經驗值">⭐ Lv.1 <span class="text-violet-600">｜EXP 0</span></div>
         <button onclick="toggleSound()" id="sound-btn" class="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black cursor-pointer" title="切換音效">🔊</button>
         <button id="story-header-btn" type="button" onclick="openStoryHub()" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-black shadow cursor-pointer">📖 故事模式</button>
         <button onclick="openHelpModal()" class="px-2 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 text-[11px] font-black cursor-pointer">📘 說明</button>
@@ -171,7 +172,18 @@
   <!-- ==================== 主遊戲版面 ==================== -->
   <main class="max-w-[1800px] mx-auto px-2 sm:px-3 py-2 game-layout">
 
-    <!-- 左側窄欄：建築與工具面板 -->
+    <!-- 左側第一欄：入門教學 -->
+    <aside class="bg-white/95 backdrop-blur-sm rounded-2xl shadow-md border-2 border-sky-200 p-2 space-y-2 lg:sticky lg:top-14">
+      <div class="flex items-center justify-between gap-1"><h2 class="text-[11px] font-black text-sky-950">🎓 入門教學</h2><span id="tutorial-progress" class="text-[9px] font-black text-sky-700">0 / 8</span></div>
+      <p class="text-[9.5px] leading-snug font-bold text-slate-500">從基本操作開始，完成八個簡單步驟，熟悉地圖、建築、資源與季節結算。</p>
+      <div id="tutorial-panel" class="space-y-2">
+        <div class="rounded-xl bg-sky-50 border border-sky-100 p-2"><div class="text-[10px] font-black text-sky-900">準備好成為領主了嗎？</div><p class="text-[9.5px] text-slate-600 mt-1">跟著吉歐的引導，逐步學會開拓領地。</p></div>
+        <button onclick="startTutorial()" class="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-black">▶ 開始入門教學</button>
+      </div>
+      <div class="border-t border-sky-100 pt-2"><div class="text-[9px] font-black text-slate-500 mb-1">玩家成長</div><div id="player-level-card" class="rounded-xl bg-amber-50 border border-amber-200 p-2 text-[10px] font-black text-amber-950">⭐ 等級 1</div></div>
+    </aside>
+
+    <!-- 左側第二欄：建築與工具面板 -->
     <aside class="bg-white/92 backdrop-blur-sm rounded-2xl shadow-md border border-slate-200 p-2 space-y-2 lg:sticky lg:top-14">
       <div class="flex items-center justify-between gap-1 px-0.5">
         <h2 class="text-[11px] font-black text-slate-800 truncate">🏗️ 規劃工具</h2>
@@ -295,7 +307,7 @@
             🌍 全球 100 國真實輪廓 × 6×6～12×12 多尺寸 × 跨海海運連線
           </div>
           <h2 class="text-xl sm:text-2xl font-black text-slate-900">選擇您的受封領地</h2>
-          <button type="button" onclick="openStoryHub()" class="mt-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-white text-xs font-black shadow cursor-pointer">📖 進入故事模式（四大古文明・12 幕）</button>
+          <button type="button" onclick="closeScenarioModal();startTutorial()" class="mt-2 px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-600 hover:opacity-95 text-white text-xs font-black shadow cursor-pointer">🎓 進入教學模式（8 個入門關卡）</button>
         </div>
         <button type="button" onclick="closeScenarioModal()" id="close-scenario-btn" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black cursor-pointer">關閉 ✕</button>
       </div>
@@ -304,7 +316,7 @@
       <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-2xl mb-3 text-xs font-black">
         <button type="button" onclick="switchModalTab('world')" id="mtab-world" class="py-2 rounded-xl cursor-pointer">🌍 世界 100 國輪廓</button>
         <button type="button" onclick="switchModalTab('random')" id="mtab-random" class="py-2 rounded-xl cursor-pointer">🎲 純隨機未知領地</button>
-        <button type="button" onclick="switchModalTab('classic')" id="mtab-classic" class="py-2 rounded-xl cursor-pointer">🏰 四大經典劇本</button>
+        <button type="button" onclick="switchModalTab('classic')" id="mtab-classic" class="py-2 rounded-xl cursor-pointer">🏛️ 五大古文明劇本</button>
       </div>
 
       <!-- 共用生成參數列：地圖尺寸 + 氣候設定 + 種子碼 + 盲測模式 -->
@@ -401,7 +413,7 @@
         </div>
       </div>
 
-      <!-- 面板 3：四大經典劇本 -->
+      <!-- 面板 3：五大古文明劇本 -->
       <div id="panel-classic" class="hidden">
         <div id="scenario-cards" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
       </div>
@@ -684,7 +696,7 @@
     }
 
     /* =========================================================================
-       2. 四大經典劇本與自選氣候預設庫
+       2. 五大古文明劇本與自選氣候預設庫
        ========================================================================= */
     const CLIMATE_PRESETS = {
       tropical_rainforest:   { climate:'熱帶雨林氣候',   rainType:'全年有雨', summerTemp:30, winterTemp:26, annualRain:2300, waterTemp:25, windKey:'E'  },
@@ -3042,11 +3054,11 @@
   </script>
 <script>
 /* =========================================================================
-   📖 故事模式模組：四大古文明十二幕（6×6 → 10×10）
+   📖 故事模式模組：五大古文明二十五關（6×6 → 10×10）
    不改動原遊戲規則，只在開局、每季結算、結局三個節點掛鉤。
    想調整難度：直接改下方 STORY 陣列中各關的 goals（tar 為目標值）。
    ========================================================================= */
-const STORY_SAVE_KEY = 'gis_story_progress_v2';
+const STORY_SAVE_KEY = 'gis_story_progress_v3';
 const story = { active: null, starting: false, unlockAll: false, cleared: {} };
 try { Object.assign(story.cleared, JSON.parse(localStorage.getItem(STORY_SAVE_KEY) || '{}')); } catch (e) {}
 function storySave() { try { localStorage.setItem(STORY_SAVE_KEY, JSON.stringify(story.cleared)); } catch (e) {} }
@@ -3059,12 +3071,12 @@ const sMaxLv = id => sAll().filter(t => t.building === id).reduce((m, t) => Math
 const sCat = cat => sAll().filter(t => t.building && BUILDINGS[t.building].cat === cat).length;
 const sEv = () => state.lastEval || {};
 
-/* ---- 四大文明十二幕關卡 ----
+/* ---- 五大文明故事關卡資料（原始文明關卡作為模板） ----
    cur：目前數值　tar：目標　le:true 代表「越低越好」（≤目標才算達成） */
 /* 目標欄位：g(t標題, cur, tar, tip提示, le越低越好) */
 const g = (t, cur, tar, tip, le) => ({ t, cur, tar, tip, le });
 const sevN = () => sEv().netIncome || 0;
-const STORY = [
+let STORY = [
   // 古埃及文明：尼羅河的恩賜（聚落、城邦、鼎盛）
   { civ:'古埃及', act:'聚落', size:'6', seed:'EGY1', tpl:'any', diff:'standard', clim:'tropical_arid', icon:'🏺', name:'尼羅河畔的第一座村落', tag:'尼羅河・定期氾濫', learn:'尼羅河谷的灌溉農業與聚落形成',
     intro:['你來到乾燥的東北非。遠離河谷的沙漠難以耕作，尼羅河卻帶來珍貴水源與肥沃淤泥。','村長說：「先在河谷附近建立農田、住宅與道路，讓村落能夠自給自足。」','歷史提示：古埃及農業高度依賴尼羅河水文，但各時期洪水並非每年都完全相同。'],
@@ -3119,6 +3131,51 @@ const STORY = [
     goals:[g('農業設施',()=>sCat('agri'),5,'維持穩定糧源。'),g('商業市集',()=>sCnt('market'),1,'建立城市商業核心。'),g('住宅總等級',()=>sLv('house'),6,'增加勞動力。'),g('森林公園',()=>sCnt('park'),1,'兼顧環境品質。'),g('居民幸福度',()=>sEv().happiness||0,65),g('每季淨收（G）',sevN,120)] }
 ];
 
+/* ---- 擴充為五大文明、每文明五關 ----
+   前三關沿用原有文明任務；第四、五關在既有玩法上延伸文明發展與環境治理。 */
+const STORY_BASE = STORY;
+const CIV_ORDER = ['古埃及','美索不達米亞','古印度','古中國','馬雅文明'];
+const CIV_META = {
+  '古埃及': {icon:'🏺', clim:'tropical_arid', seed:'EGY', tagline:'尼羅河與沙漠綠洲'},
+  '美索不達米亞': {icon:'🧱', clim:'temperate_arid', seed:'MES', tagline:'底格里斯河與幼發拉底河'},
+  '古印度': {icon:'🛁', clim:'tropical_monsoon', seed:'IND', tagline:'印度河與季風水文'},
+  '古中國': {icon:'🐉', clim:'temperate_continental', seed:'CHN', tagline:'黃河、黃土與治水'},
+  '馬雅文明': {icon:'🌿', clim:'tropical_rainforest', seed:'MAY', tagline:'中美洲雨林與石灰岩地形'}
+};
+const chapter = (base, civ, stage, size, name, act, tag, learn, intro, outro, seed, clim) => ({
+  ...base, civ, act, size:String(size), seed, clim, icon:CIV_META[civ].icon, name, tag, learn,
+  intro, outro, goals:base.goals.map(x=>({...x}))
+});
+const byCiv = civ => STORY_BASE.filter(x=>x.civ===civ);
+const expanded = [];
+for (const civ of CIV_ORDER.slice(0,4)) {
+  const b = byCiv(civ), meta=CIV_META[civ];
+  expanded.push(
+    chapter(b[0],civ,1,6,b[0].name,'聚落建立',b[0].tag,b[0].learn,b[0].intro,b[0].outro,meta.seed+'1',meta.clim),
+    chapter(b[0],civ,2,6,`${civ}的農田與水利`,'農業拓展','水資源與農業', '農田配置、灌溉與聚落成長', ['人口逐漸增加，聚落需要更穩定的糧食來源。','請先擴大農業生產，再檢視住宅、道路與水資源設施的配置。','思考：自然水源、地形與人類工程如何共同影響農業？'], '農業基礎逐漸穩固，聚落也開始具備擴張的條件。',meta.seed+'2',meta.clim),
+    chapter(b[1],civ,3,8,b[1].name,'城鎮發展',b[1].tag,b[1].learn,b[1].intro,b[1].outro,meta.seed+'3',meta.clim),
+    chapter(b[1],civ,4,8,`${civ}的商業與公共建設`,'商業網絡','分工與交換','市場、交通與公共設施的互相支持', ['農業剩餘讓更多居民投入工藝與交易。','建立市場並兼顧糧食、住宅及環境品質。','思考：交通與市場如何促進聚落間的物資交換？'], '商業活動擴大，聚落逐漸形成更緊密的區域網絡。',meta.seed+'4',meta.clim),
+    chapter(b[2],civ,5,10,b[2].name,'文明成熟',b[2].tag,b[2].learn,b[2].intro,b[2].outro,meta.seed+'5',meta.clim)
+  );
+}
+// 馬雅文明：以熱帶雨林、季節性降雨、石灰岩地形與城市網絡為主題。
+const mayaBase = byCiv('古印度')[0];
+const mayaStages = [
+  ['雨林中的早期聚落','聚落建立','熱帶雨林・聚落區位','雨林環境、耕作與聚落選址',['你來到中美洲熱帶雨林區。高溫多雨、森林茂密，聚落需要選擇適合耕作與居住的位置。','先建立農業設施、住宅與道路，讓村落能穩定運作。','地理提示：馬雅文明分布範圍廣，各地環境並不完全相同。'],'早期聚落逐漸成形，人們開始調整土地利用方式。'],
+  ['雨季與蓄水池','水資源管理','季節性降雨','降雨季節性與蓄水調節',['雨季帶來大量降水，但乾季仍可能面臨水源不足。','配置農業與蓄水設施，讓居民能度過乾季。','思考：年雨量多，是否代表全年都不缺水？'],'蓄水與水資源管理提升了聚落面對季節變化的能力。'],
+  ['石灰岩台地上的城市','城市發展','石灰岩地形','地形、地下水與城市規劃',['部分馬雅城市位於石灰岩地區，地表水分布與地下水條件影響聚落發展。','擴大住宅與市場，並留意水資源與環境品質。','地理提示：天然井（cenote）是尤卡坦半島部分地區重要的天然水源。'],'城市逐漸發展，水源位置與地形條件成為規劃的重要依據。'],
+  ['神廟、廣場與城邦網絡','城邦網絡','城市與區域交流','公共建築、交通與區域互動',['馬雅城邦具有各自的政治中心，也透過貿易與文化交流形成網絡。','建立市場、道路與公共設施，讓城市維持穩定運作。','避免把馬雅文明理解成單一統一帝國。'],'城市中心與區域交流網絡逐漸成熟。'],
+  ['森林、農業與文明調適','文明成熟','環境承載與調適','土地利用、環境壓力與社會變遷',['人口與城市活動增加，土地利用也可能帶來環境壓力。','兼顧農業生產、城市收益與環境永續。','歷史補充：馬雅城市的興衰原因多元，包含政治、戰爭、環境與社會因素，不能簡化為單一氣候災難。'],'馬雅文明展現多樣的城市發展與環境調適歷程。']
+];
+for (let j=0;j<5;j++) {
+  const [name,act,tag,learn,intro,outro]=mayaStages[j];
+  const base=j===0?mayaBase:(j===1?byCiv('古埃及')[1]:(j===2?byCiv('古印度')[1]:(j===3?byCiv('美索不達米亞')[1]:byCiv('古中國')[2])));
+  const item=chapter(base,'馬雅文明',j+1,[6,6,8,8,10][j],name,act,tag,learn,intro,outro,'MAY'+(j+1),'tropical_rainforest');
+  if (j===0) item.goals=[g('農業設施',()=>sCat('agri'),2,'建立基本農業。'),g('領民住宅',()=>sCnt('house'),2,'提供居民居所。'),g('聯外大道',()=>sCnt('road'),1,'連結聚落。'),g('糧食自給率 %',()=>sEv().foodRatio||0,85)];
+  expanded.push(item);
+}
+STORY = expanded;
+
 const goalOk = g => g.le ? g.cur() <= g.tar : g.cur() >= g.tar;
 const allGoalsOk = ch => ch.goals.every(goalOk);
 
@@ -3153,30 +3210,22 @@ function storyTogglePanel() {
   document.getElementById('story-panel-caret').textContent = b.classList.contains('hidden') ? '▸' : '▾';
 }
 
-const storyUnlocked = i => story.unlockAll || i === 0 || story.cleared[i - 1] != null;
+const storyUnlocked = i => { const ch=STORY[i]; if (story.unlockAll) return true; const first=CIV_ORDER.indexOf(ch.civ)*5; return i===first || story.cleared[i-1]!=null; };
+const civStartIndex = civ => STORY.findIndex(x=>x.civ===civ);
 const starText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 
 /* ---- 關卡選單 ---- */
 function openStoryHub() {
-  const cards = STORY.map((ch, i) => {
-    const ok = storyUnlocked(i), st = story.cleared[i];
-    return `<button type="button" ${ok ? `onclick="startChapter(${i})"` : 'disabled'} class="w-full text-left p-3 rounded-2xl border-2 ${ok ? 'border-amber-300 bg-amber-50 hover:bg-amber-100 cursor-pointer' : 'border-slate-200 bg-slate-100 opacity-60'} flex items-center gap-3">
-      <span class="text-3xl">${ok ? ch.icon : '🔒'}</span>
-      <span class="flex-1 min-w-0">
-        <span class="block text-sm font-black text-slate-900">${ch.civ}・${ch.act}｜第 ${i + 1} 幕・${ch.name}</span>
-        <span class="block text-[11px] font-bold text-slate-600">${ch.size}×${ch.size}・${ch.tag}｜${ch.learn}</span>
-      </span>
-      <span class="text-sm font-black text-amber-600 whitespace-nowrap">${st != null ? starText(st) : ''}</span>
-    </button>`;
+  const cards = CIV_ORDER.map(civ => {
+    const first=civStartIndex(civ), items=STORY.slice(first,first+5), done=items.filter((x,j)=>story.cleared[first+j]!=null).length;
+    const unlocked=storyUnlocked(first);
+    return `<section class="rounded-2xl border-2 border-amber-200 bg-amber-50/50 p-3 space-y-2">
+      <div class="flex items-center gap-2"><span class="text-2xl">${CIV_META[civ].icon}</span><div class="flex-1"><div class="text-sm font-black text-slate-900">${civ}</div><div class="text-[10px] font-bold text-slate-500">${CIV_META[civ].tagline}｜完成 ${done}/5 關</div></div><button onclick="startChapter(${first})" class="px-3 py-1.5 rounded-xl bg-amber-500 text-white text-[10px] font-black">${done?'繼續／重玩':'從第一關開始'}</button></div>
+      <div class="grid grid-cols-5 gap-1">${items.map((ch,j)=>{const idx=first+j,ok=storyUnlocked(idx),st=story.cleared[idx];return `<button ${ok?`onclick="startChapter(${idx})"`:'disabled'} title="${ch.name}" class="rounded-lg p-1 border text-center ${ok?'border-amber-300 bg-white':'border-slate-200 bg-slate-100 opacity-50'}"><div class="text-base">${ok?ch.icon:'🔒'}</div><div class="text-[9px] font-black">第${j+1}關</div><div class="text-[9px] text-amber-600">${st!=null?starText(st):'—'}</div></button>`}).join('')}</div>
+    </section>`;
   }).join('');
-  storyModal(`
-    <div class="text-center"><div class="text-3xl">📖</div><h2 class="text-xl font-black text-slate-900">四大古文明：十二幕歷程</h2>
-    <p class="text-xs font-bold text-slate-500">四大文明各三幕：聚落建立、城邦發展、文明鼎盛（共 12 關）</p></div>
-    <div class="space-y-2">${cards}</div>
-    <label class="flex items-center gap-2 text-[11px] font-bold text-slate-600 cursor-pointer"><input type="checkbox" ${story.unlockAll ? 'checked' : ''} onchange="story.unlockAll=this.checked;openStoryHub()"> 🔓 教師模式：解鎖全部關卡</label>
-    <button type="button" onclick="storyCloseModal()" class="w-full py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-xs font-black cursor-pointer">關閉</button>`);
+  storyModal(`<div class="text-center"><div class="text-3xl">🏛️</div><h2 class="text-xl font-black text-slate-900">五大古文明劇本</h2><p class="text-xs font-bold text-slate-500">每個文明五關，可自由選擇文明開始；同一文明依序解鎖。</p></div><div class="space-y-2 max-h-[62vh] overflow-y-auto pr-1">${cards}</div><label class="flex items-center gap-2 text-[11px] font-bold text-slate-600 cursor-pointer"><input type="checkbox" ${story.unlockAll?'checked':''} onchange="story.unlockAll=this.checked;openStoryHub()"> 🔓 教師模式：解鎖全部關卡</label><button onclick="storyCloseModal()" class="w-full py-2 rounded-xl bg-slate-200 text-xs font-black">關閉</button>`);
 }
-
 /* ---- 開始關卡 ---- */
 function startChapter(i) {
   const ch = STORY[i];
@@ -3192,7 +3241,7 @@ function startChapter(i) {
   initFromScenario(sc, false);
   story.starting = false;
   story.active = i;
-  state.gold += 40 * i; // 後期關卡給予少量起始資金
+  state.happyBonus = player.level;
   recalculateAndRender();
   const dlg = ch.intro.map(p => `<p class="text-sm text-slate-700 leading-relaxed">${p}</p>`).join('');
   const goals = ch.goals.map(g => `<li>${g.t}：${g.le ? '≤' : '≥'} <b>${g.tar}</b></li>`).join('');
@@ -3203,7 +3252,7 @@ function startChapter(i) {
     <div class="space-y-2">${dlg}</div>
     <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950">
       <div class="font-black mb-1">🎯 過關條件（於季末結算時同時達成）</div><ul class="list-disc pl-4 space-y-0.5">${goals}</ul>
-      <div class="mt-1 text-[11px] opacity-80">📚 學習焦點：${ch.learn}${i ? `｜起始資金 +${40 * i}G` : ''}</div><div class="mt-2 border-t border-amber-200 pt-2 text-[11px] leading-relaxed"><b>史實與遊戲簡化：</b>文明背景依據主要河流與環境特徵設計；地圖、建築收益及季節事件為遊戲化抽象，不能視為精確歷史復原。</div>
+      <div class="mt-1 text-[11px] opacity-80">📚 學習焦點：${ch.learn}｜等級加成：+${player.level*10}G、幸福度 +${player.level}</div><div class="mt-2 border-t border-amber-200 pt-2 text-[11px] leading-relaxed"><b>史實與遊戲簡化：</b>文明背景依據主要河流與環境特徵設計；地圖、建築收益及季節事件為遊戲化抽象，不能視為精確歷史復原。</div>
     </div>
     <button type="button" onclick="storyCloseModal()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-sm font-black cursor-pointer">出發，開拓領地！</button>`);
 }
@@ -3233,7 +3282,11 @@ function storyWin(i) {
   const ratio = used / state.maxSeasons;
   const th = [0.85, 0.95];
   const stars = ratio <= th[0] ? 3 : ratio <= th[1] ? 2 : 1;
+  const wasCleared = story.cleared[i] != null;
   story.cleared[i] = Math.max(story.cleared[i] || 0, stars);
+  const civFirst = civStartIndex(ch.civ), civLast = civFirst + 4;
+  const civComplete = STORY.slice(civFirst,civLast+1).every((x,j)=>story.cleared[civFirst+j]!=null);
+  if (civComplete && !player.civilizations.includes(ch.civ)) { player.civilizations.push(ch.civ); levelUp(`完成${ch.civ}五關`); }
   storySave();
   state.ended = true;
   const last = i === STORY.length - 1;
@@ -3244,10 +3297,10 @@ function storyWin(i) {
     <div class="text-2xl font-black text-amber-500">${starText(stars)}</div>
     <p class="text-[11px] font-bold text-slate-500">用了 ${used} / ${state.maxSeasons} 季（85% 季數內完成得 ★★★）</p></div>
     <p class="text-sm text-slate-700 leading-relaxed">${ch.outro}</p>
-    ${last ? `<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-950">全部關卡累積 ${allStars} / ${STORY.length * 3} ★。你已走過四大文明的聚落、城邦與鼎盛歷程！</div>` : ''}
+    ${last ? `<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-950">全部關卡累積 ${allStars} / ${STORY.length * 3} ★。你已走過五大古文明的發展歷程！</div>` : ''}
     <div class="flex gap-2">
       <button type="button" onclick="openStoryHub()" class="flex-1 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-xs font-black cursor-pointer">關卡選單</button>
-      ${last ? '' : `<button type="button" onclick="startChapter(${i + 1})" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-black cursor-pointer">下一關 ▶</button>`}
+      ${i===civLast ? '' : `<button type="button" onclick="startChapter(${i + 1})" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-black cursor-pointer">下一關 ▶</button>`}
     </div>`);
   storyUpdatePanel();
 }
@@ -3309,7 +3362,7 @@ const pred = { on: true, right: 0, total: 0, asked: new Set(), lastSeason: 0 };
 let lastEventSeason = 0;
 
 const gAdd = n => { state.gold = Math.max(0, state.gold + n); };
-const sev = () => (story.active == null ? 1 : story.active < 2 ? 0.5 : story.active < 6 ? 0.75 : 1);               // 第 1 關災害損失減半
+const sev = () => (story.active == null ? 1 : story.active % 5 < 2 ? 0.5 : story.active % 5 < 4 ? 0.75 : 1);               // 第 1 關災害損失減半
 const regionOf = n => ((typeof WORLD_100 !== 'undefined' && WORLD_100.find(x => x[0] === n)) || [])[2] || '';
 const DIRS8 = { '-1,0': '北', '1,0': '南', '0,1': '東', '0,-1': '西', '-1,1': '東北', '-1,-1': '西北', '1,1': '東南', '1,-1': '西南' };
 const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
@@ -3404,18 +3457,21 @@ const EVENTS = [
   { id: 'egypt_nile', icon: '🏺', title: '尼羅河水權與運河', w: 5, ok: c => c.cn === '埃及',
     d: '埃及人口集中於尼羅河谷與三角洲；上游水壩引發水權談判，運河航運收入也受國際局勢影響。', learn: '跨國河流的上下游水權，是重要的地緣議題。',
     ch: () => [C('水權談判並推廣節水灌溉', -80, '🤝 水權談判。'), C('提高運河通行服務費', 120, '🚢 運河收入。')] },
-  { id: 'story_nile_flood', icon: '🌊', title: '尼羅河洪水與沃土', w: 5, ok: () => story.active != null && story.active <= 2,
+  { id: 'story_nile_flood', icon: '🌊', title: '尼羅河洪水與沃土', w: 5, ok: () => story.active != null && story.active >= 0 && story.active <= 4,
     d: '尼羅河水位上升，河谷與低地農田獲得水分與淤泥，但部分設施也面臨淹水風險。', learn: '河川氾濫可帶來肥沃沉積物，也可能造成災害；水文具有年際差異。',
     ch: () => [C('疏濬渠道並調度蓄水', -70, '🌾 渠道維護。'), C('趁水位上升擴大耕作', 90, '🌱 擴大耕作。')] },
-  { id: 'story_mes_salt', icon: '🧂', title: '灌溉農地鹽分累積', w: 5, ok: () => story.active != null && story.active >= 3 && story.active <= 5,
+  { id: 'story_mes_salt', icon: '🧂', title: '灌溉農地鹽分累積', w: 5, ok: () => story.active != null && story.active >= 5 && story.active <= 9,
     d: '乾燥環境下蒸發旺盛，若灌溉與排水管理不佳，土壤鹽分可能逐漸累積，影響作物生長。', learn: '灌溉需要搭配排水，否則可能造成土壤鹽化。',
     ch: () => [C('改善排水並輪作休耕', -90, '🧂 改善排水。'), C('短期擴大灌溉面積', 80, '🌾 擴大灌溉。')] },
-  { id: 'story_ind_monsoon', icon: '🌧️', title: '季風遲到與雨季洪水', w: 5, ok: () => story.active != null && story.active >= 6 && story.active <= 8,
+  { id: 'story_ind_monsoon', icon: '🌧️', title: '季風遲到與雨季洪水', w: 5, ok: () => story.active != null && story.active >= 10 && story.active <= 14,
     d: '季風降雨時序與強度出現變化，農田可能遭遇缺水或短時間強降雨。', learn: '季風降水具有季節集中與年際變動特徵，需兼顧蓄水與防洪。',
     ch: () => [C('蓄水並整修排水渠道', -80, '🌧️ 水利整備。'), C('依賴當季降雨', -40, '🌱 等待雨季。')] },
-  { id: 'story_china_flood', icon: '🌊', title: '黃河暴漲與泥沙淤積', w: 5, ok: () => story.active != null && story.active >= 9 && story.active <= 11,
+  { id: 'story_china_flood', icon: '🌊', title: '黃河暴漲與泥沙淤積', w: 5, ok: () => story.active != null && story.active >= 15 && story.active <= 19,
     d: '強降雨增加地表逕流，黃土高原泥沙進入河道，可能造成河床淤積與洪水風險。', learn: '黃河高含沙量與流域水土流失、河道淤積及洪水治理密切相關。',
-    ch: () => [C('整治河岸並保護上游植被', -100, '🌳 水土保持。'), C('加高堤防應急', -50, '🧱 加固堤防。')] }
+    ch: () => [C('整治河岸並保護上游植被', -100, '🌳 水土保持。'), C('加高堤防應急', -50, '🧱 加固堤防。')] },
+  { id: 'story_maya_dryseason', icon: '🌿', title: '雨林乾季與蓄水調度', w: 5, ok: () => story.active != null && story.active >= 20 && story.active <= 24,
+    d: '乾季降雨減少，城市需要調度蓄水並兼顧周邊農地。', learn: '熱帶雨林區也可能存在降雨季節性，年雨量高不代表全年水源均勻。',
+    ch: () => [C('維護蓄水設施與集水區', -80, '💧 蓄水維護。'), C('優先擴張農地', 60, '🌾 擴大耕作。')] }
 ];
 
 function evCtx() {
@@ -3428,7 +3484,7 @@ function evCtx() {
 function pickEvent() {
   const c = evCtx();
   const pool = EVENTS.filter(e => e.ok(c) && !state.firedEvents.has(e.id)).map(e => {
-    const w = story.active != null && e.sw ? e.sw[story.active] : (story.active != null ? 0 : e.w);
+    const w = story.active != null && e.sw ? e.sw[story.active % e.sw.length] : (story.active != null ? 0 : e.w);
     return { e, w };
   }).filter(x => x.w > 0);
   const total = pool.reduce((s, x) => s + x.w, 0);
@@ -3440,7 +3496,7 @@ function pickEvent() {
 
 maybeTriggerEvent = function () {
   if (state.season < 2 || state.season - lastEventSeason < 2) return;
-  if (Math.random() > (story.active != null && story.active < 2 ? 0.4 : 0.6)) return;
+  if (Math.random() > (story.active != null && story.active % 5 < 2 ? 0.4 : 0.6)) return;
   const pk = pickEvent(); if (!pk) return;
   const { e, c } = pk, choices = e.ch();
   state.firedEvents.add(e.id); lastEventSeason = state.season;
@@ -3583,6 +3639,65 @@ storyWin = function (i) {
   }
 })();
 
+
+/* =========================================================================
+   🎓 入門教學、玩家等級與隨機世界成就
+   ========================================================================= */
+const PLAYER_KEY='gis_player_progress_v1';
+const player={level:1,experience:0,tutorialDone:false,tutorialXpSteps:[],civilizations:[],world10Wins:0,world10ByCountry:{},world10Rewarded:false};
+try{Object.assign(player,JSON.parse(localStorage.getItem(PLAYER_KEY)||'{}'));}catch(e){}
+player.level=Math.max(1,Number(player.level)||1);player.experience=Math.max(0,Number(player.experience)||0);player.tutorialXpSteps=Array.isArray(player.tutorialXpSteps)?player.tutorialXpSteps:[];player.civilizations=Array.isArray(player.civilizations)?player.civilizations:[];player.world10ByCountry=player.world10ByCountry&&typeof player.world10ByCountry==='object'?player.world10ByCountry:{};player.world10Wins=Number(player.world10Wins)||0;
+function savePlayer(){try{localStorage.setItem(PLAYER_KEY,JSON.stringify(player));}catch(e){}renderPlayerLevel();}
+function addExperience(amount,reason='遊戲活動'){player.experience+=Math.max(0,Number(amount)||0);savePlayer();}
+function levelUp(reason){player.level++;player.experience+=100;savePlayer();showToast(`⭐ 等級提升至 ${player.level} 級！開局幸福度 +1、金幣 +10（${reason}）`,'success');}
+const TUTORIAL_STEPS=[
+ {title:'認識地圖與地形',icon:'🗺️',body:'先觀察地圖上的平原、丘陵、森林、山地與河流。不同地形會影響可建造位置與發展策略。',task:'操作提示：點選「勘察」，再點擊幾個地格，查看右側的地形與微氣候資訊。'},
+ {title:'選擇建築分類',icon:'🏗️',body:'左側工具欄分成農漁、工業、都市與環保。初期先確保糧食與住宅，再逐步增加收入。',task:'操作提示：切換四個建築分類，認識可使用的建築卡片。'},
+ {title:'建造第一批設施',icon:'🌾',body:'選擇建築後，點擊適合的空地即可建造。農田提供糧食，住宅提供勞動力，道路有助於連結聚落。',task:'操作提示：選擇農業建築，找一格可建造的土地嘗試配置。'},
+ {title:'升級與拆除',icon:'⬆️',body:'再次點擊同類建築可升級，提高效益但需要金幣；拆除工具可降級或拆除，並退還部分成本。',task:'操作提示：觀察建築升級提示與金幣需求，先熟悉操作方式。'},
+ {title:'看懂資源儀表板',icon:'📊',body:'金幣、勞動力、糧食自給率、幸福度與環境永續度彼此影響。缺工或糧食不足會拖累城市發展。',task:'操作提示：查看上方五項數值，並參考右側吉歐診斷建議。'},
+ {title:'季節結算與目標',icon:'⏩',body:'每次結束本季會結算收入、消耗與事件。持續檢查資源變化，並在季數限制內達成關卡目標。',task:'操作提示：觀察季節結算按鈕與季數變化。'},
+ {title:'事件與環境管理',icon:'🌦️',body:'天候、洪水、乾旱與產業活動都可能影響領地。環境永續度偏低時，也可能降低居民生活品質。',task:'操作提示：查看事件紀錄與環境永續度，理解事件發生後要重新調整規劃。'},
+ {title:'完成目標與存檔',icon:'🏆',body:'遊戲會依任務目標與城市表現判定成果。玩家等級、教學進度及文明通關紀錄會保存在這個瀏覽器中。',task:'操作提示：記得定期檢查任務面板；完成八關教學後即可開始挑戰五大古文明。'}
+];
+let tutorial={active:false,step:0};
+function renderPlayerLevel(){
+ const bonus=Math.max(0,player.level-1), top=document.getElementById('player-top-status'), card=document.getElementById('player-level-card');
+ if(top)top.innerHTML=`⭐ Lv.${player.level} <span class="text-violet-600">｜EXP ${player.experience}</span>`;
+ if(card)card.innerHTML=`⭐ 等級 ${player.level}<div class="font-bold text-[9px] mt-1">累積經驗值：${player.experience} EXP</div><div class="font-bold text-[9px]">開局加成：幸福度 +${bonus}｜金幣 +${bonus*10}</div><div class="font-bold text-[9px]">文明完成 ${player.civilizations.length}/5｜單一國家10×10 ${Math.min(player.world10Wins,5)}/5</div>`;
+}
+function renderTutorial(){
+ const el=document.getElementById('tutorial-panel');if(!el)return;
+ document.getElementById('tutorial-progress').textContent=`${tutorial.active?tutorial.step+1:(player.tutorialDone?8:0)} / 8`;
+ if(!tutorial.active){el.innerHTML=player.tutorialDone?`<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-2 text-[10px] font-black text-emerald-800">✅ 入門教學已完成<br><span class="font-bold">已取得等級 2 獎勵。</span></div><button onclick="startTutorial(true)" class="w-full py-2 rounded-xl bg-sky-100 text-sky-800 text-[10px] font-black">重新閱讀教學</button>`:`<div class="rounded-xl bg-sky-50 border border-sky-100 p-2 text-[10px] font-black text-sky-900">八個簡單步驟，熟悉遊戲操作。</div><button onclick="startTutorial()" class="w-full py-2 rounded-xl bg-sky-600 text-white text-[10px] font-black">▶ 開始教學模式</button>`;return;}
+ const x=TUTORIAL_STEPS[tutorial.step];el.innerHTML=`<div class="rounded-xl bg-sky-50 border border-sky-200 p-2"><div class="text-lg">${x.icon}</div><div class="text-[10px] font-black text-sky-950">第 ${tutorial.step+1} / 8 關｜${x.title}</div><p class="text-[9.5px] text-slate-700 mt-1 leading-relaxed">${x.body}</p><p class="text-[9px] font-black text-sky-800 mt-2">${x.task}</p></div><div class="flex gap-1"><button onclick="tutorialBack()" ${tutorial.step===0?'disabled':''} class="flex-1 py-1.5 rounded-lg bg-slate-100 text-[9px] font-black">上一步</button><button onclick="tutorialNext()" class="flex-[2] py-1.5 rounded-lg bg-sky-600 text-white text-[9px] font-black">${tutorial.step===7?'完成教學':'下一步 ▶'}</button></div>`;
+}
+function startTutorial(replay=false){tutorial={active:true,step:0};renderTutorial();if(replay)showToast('重新開始入門教學。');}
+function tutorialBack(){tutorial.step=Math.max(0,tutorial.step-1);renderTutorial();}
+function tutorialNext(){
+ const step=tutorial.step;
+ if(!player.tutorialXpSteps.includes(step)){player.tutorialXpSteps.push(step);addExperience(10,`完成教學第 ${step+1} 關`);}
+ if(tutorial.step<7){tutorial.step++;renderTutorial();return;}
+ tutorial.active=false;
+ if(!player.tutorialDone){player.tutorialDone=true;if(player.level<2)player.level=2;player.experience+=20;savePlayer();showToast('🎓 八關入門教學完成！玩家升至 2 級，獲得教學經驗值。','success');}
+ renderTutorial();
+}
+// 10×10 世界國家模式：累積完成五場，取得一次等級提升。
+(function hookProgress(){
+ const _init=initFromScenario, _advance=advanceSeason;
+ initFromScenario=function(sc,blind){_init(sc,blind);state.happyBonus=Math.max(0,player.level-1);state.gold+=Math.max(0,player.level-1)*10;recalculateAndRender();};
+ advanceSeason=function(){const wasEnded=state.ended;_advance();if(!wasEnded&&state.ended&&story.active==null&&state.gridSize===10&&String(state.scenario?.id||'').startsWith('world_')){const country=state.scenario.countryName||state.scenario.name||'未知國家';player.world10ByCountry[country]=(player.world10ByCountry[country]||0)+1;player.world10Wins=Math.max(player.world10Wins,player.world10ByCountry[country]);if(player.world10ByCountry[country]>=5&&!player.world10Rewarded){player.world10Rewarded=true;levelUp(`同一國家完成五場 10×10（${country}）`);}savePlayer();}};
+})();
+// 開局幸福度依玩家等級增加；不改變原有幸福度計算方式。
+const _evaluateWorldWithLevel=evaluateWorld;
+evaluateWorld=function(){const ev=_evaluateWorldWithLevel();if(state.happyBonus){ev.happiness=Math.min(100,ev.happiness+state.happyBonus);ev.totalScore=Math.round(ev.econScore*.35+ev.foodScore*.25+ev.happiness*.20+ev.ecoScore*.20);}return ev;};
+// 經典劇本入口改為五大古文明選擇，不再載入原四個現代經典地圖。
+renderClassicCards=function(){const el=document.getElementById('scenario-cards');if(!el)return;el.innerHTML=CIV_ORDER.map(civ=>{const i=civStartIndex(civ);return `<button onclick="openCivFromClassic('${civ}')" class="text-left p-4 rounded-2xl border-2 border-amber-200 bg-amber-50/50 hover:border-emerald-500 space-y-1.5"><div class="text-sm font-black">${CIV_META[civ].icon} ${civ}</div><div class="text-[10px] font-bold text-emerald-700">${CIV_META[civ].tagline}</div><div class="text-[10px] font-bold text-slate-600">五關歷程｜6×6 至 10×10</div></button>`;}).join('');};
+function openCivFromClassic(civ){startChapter(civStartIndex(civ));closeScenarioModal();}
+// 以文明進度為主，避免舊四大經典劇本仍出現在選單。
+const _loadClassicScenario=loadClassicScenario;
+loadClassicScenario=function(id){if(CIV_ORDER.includes(id)){openCivFromClassic(id);return;}showToast('請從五大古文明劇本選擇文明。','info');};
+renderPlayerLevel();renderTutorial();renderClassicCards();
 </script>
 </body>
 </html>
